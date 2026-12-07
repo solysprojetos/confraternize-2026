@@ -45,11 +45,12 @@ export const evento = {
  * Um nome que exista aqui e não lá aparece na lista e é recusado no envio.
  */
 /**
- * Inscrições encerradas: a página mostra o aviso no lugar do botão de
- * confirmação. O banco também recusa inscrições novas (migração
- * 20261124120000_encerra_inscricoes_e_reserva).
+ * Inscrições encerradas: com true, a página mostra o aviso no lugar do botão
+ * de confirmação. Reabertas em 07/12 — o banco voltou a aceitar inscrições
+ * (migração 20261207120000_reabre_inscricoes). Para encerrar de novo, mude
+ * para true aqui e recrie o bloqueio no banco.
  */
-export const inscricoesEncerradas = true;
+export const inscricoesEncerradas = false;
 
 export const setores = [
   "Administrativo",
