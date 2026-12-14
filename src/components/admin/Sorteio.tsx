@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PartyPopper, RotateCcw, Trash2 } from "lucide-react";
+import { Maximize2, PartyPopper, RotateCcw, Trash2, X } from "lucide-react";
 import {
   cartao,
   entrada,
@@ -37,6 +37,9 @@ export function Sorteio({
   /** Nome que passa na tela enquanto o sorteio "gira". */
   const [girando, setGirando] = useState<string | null>(null);
   const temporizador = useRef<number | null>(null);
+  /** Tela exclusiva para espelhar no telão: só o palco, em tela cheia. */
+  const [telao, setTelao] = useState(false);
+  const palcoTelao = useRef<HTMLDivElement | null>(null);
 
   useEffect(
     () => () => {
@@ -115,6 +118,61 @@ export function Sorteio({
       }
     }, 80);
   }
+
+  function abrirTelao() {
+    setTelao(true);
+  }
+
+  function fecharTelao() {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    setTelao(false);
+  }
+
+  // Ao abrir, pede tela cheia ao navegador; se ele recusar, o palco ainda
+  // cobre a janela inteira. Sair da tela cheia (Esc) fecha o telão.
+  useEffect(() => {
+    if (!telao) return;
+    const palco = palcoTelao.current;
+    let entrou = false;
+    palco
+      ?.requestFullscreen?.()
+      .then(() => {
+        entrou = true;
+      })
+      .catch(() => {});
+    const aoMudar = () => {
+      if (entrou && !document.fullscreenElement) setTelao(false);
+    };
+    document.addEventListener("fullscreenchange", aoMudar);
+    return () => document.removeEventListener("fullscreenchange", aoMudar);
+  }, [telao]);
+
+  // No telão: espaço ou Enter sorteia, Esc fecha.
+  useEffect(() => {
+    if (!telao) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        fecharTelao();
+      } else if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        sortear();
+      }
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  });
+
+  const quemParticipa = [
+    publico === "principal"
+      ? "Lista principal"
+      : publico === "reserva"
+        ? "Cadastro reserva"
+        : "Lista principal + reserva",
+    empresaAtiva === "todas" ? "Todas as empresas" : NOME_GRUPO[empresaAtiva],
+    setorAtivo === "todos" ? null : setorAtivo,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const detalhe = (i: Inscricao) =>
     [NOME_GRUPO[i.grupo], i.setor && setores.includes(i.setor) ? i.setor : null]
@@ -217,6 +275,14 @@ export function Sorteio({
               ? "Ninguém participa com esses filtros."
               : `${participantes.length} ${participantes.length === 1 ? "pessoa participa" : "pessoas participam"}`}
           </p>
+          <button
+            type="button"
+            onClick={abrirTelao}
+            className="mt-5 inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-white/20 px-3.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-white/10"
+          >
+            <Maximize2 className="size-4" aria-hidden="true" />
+            Abrir no telão
+          </button>
         </section>
       </div>
 
@@ -273,6 +339,85 @@ export function Sorteio({
           </ol>
         )}
       </section>
+
+      {telao && (
+        <div
+          ref={palcoTelao}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sorteio no telão"
+          className="fixed inset-0 z-50 flex flex-col bg-navy-deep text-primary-foreground"
+        >
+          <header className="flex items-start justify-between gap-4 px-[4vw] pt-[4vh]">
+            <div>
+              <p className="text-[clamp(0.75rem,1.2vw,1.25rem)] font-semibold uppercase tracking-[0.35em] text-gold">
+                Confraternização 2026
+              </p>
+              <p className="mt-1 font-display text-[clamp(1.5rem,3.2vw,3.5rem)] leading-none">
+                Sorteio
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={fecharTelao}
+              aria-label="Fechar o telão"
+              title="Fechar (Esc)"
+              className="inline-flex size-10 items-center justify-center rounded-full text-primary-foreground/40 transition-colors hover:bg-white/10 hover:text-primary-foreground"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </button>
+          </header>
+
+          <main
+            className="flex flex-1 flex-col items-center justify-center px-[4vw] text-center"
+            aria-live="polite"
+          >
+            <p className="text-[clamp(0.875rem,1.6vw,1.75rem)] font-semibold uppercase tracking-[0.35em] text-gold">
+              {girando !== null ? "Sorteando..." : sorteado ? "Sorteado" : "Pronto para sortear"}
+            </p>
+            <div className="mt-[3vh] flex min-h-[38vh] w-full flex-col items-center justify-center">
+              {girando !== null ? (
+                <p className="font-display text-[clamp(2.5rem,8.5vw,10rem)] uppercase leading-[1.02] text-primary-foreground/45 [overflow-wrap:anywhere]">
+                  {girando}
+                </p>
+              ) : sorteado ? (
+                <>
+                  <p className="font-display text-[clamp(2.75rem,9.5vw,11rem)] uppercase leading-[1.02] text-gold [overflow-wrap:anywhere]">
+                    {sorteado.nome_completo}
+                  </p>
+                  <p className="mt-[3vh] text-[clamp(1rem,2.4vw,2.5rem)] text-primary-foreground/75">
+                    {detalhe(sorteado)}
+                  </p>
+                </>
+              ) : (
+                <p className="font-display text-[clamp(2rem,6vw,6.5rem)] leading-tight text-primary-foreground/30">
+                  Quem será?
+                </p>
+              )}
+            </div>
+          </main>
+
+          <footer className="flex flex-col items-center gap-[1.5vh] px-[4vw] pb-[4vh]">
+            <button
+              type="button"
+              onClick={sortear}
+              disabled={participantes.length === 0 || girando !== null}
+              className="inline-flex h-[clamp(3rem,7vh,5rem)] items-center justify-center gap-3 rounded-xl bg-gold px-[clamp(2rem,5vw,5rem)] text-[clamp(1rem,2vw,2rem)] font-semibold text-navy-deep transition-transform hover:-translate-y-px active:translate-y-0 disabled:opacity-50"
+            >
+              <PartyPopper className="size-[1.2em]" aria-hidden="true" />
+              {sorteado ? "Sortear de novo" : "Sortear"}
+            </button>
+            <p className="text-[clamp(0.75rem,1.1vw,1.125rem)] text-primary-foreground/50">
+              {quemParticipa} ·{" "}
+              {participantes.length === 0
+                ? "ninguém participa com esses filtros"
+                : `${participantes.length} ${participantes.length === 1 ? "pessoa participa" : "pessoas participam"}`}
+              {ganhadores.length > 0 &&
+                ` · ${ganhadores.length} já ${ganhadores.length === 1 ? "sorteado" : "sorteados"}`}
+            </p>
+          </footer>
+        </div>
+      )}
     </div>
   );
 }
