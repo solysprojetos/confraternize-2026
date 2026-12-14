@@ -47,22 +47,44 @@ export function Sorteio({
 
   const setorDe = (i: Inscricao) => (i.setor && setores.includes(i.setor) ? i.setor : SEM_SETOR);
 
-  const participantes = useMemo(() => {
-    const base =
+  const base = useMemo(
+    () =>
       publico === "principal"
         ? principal
         : publico === "reserva"
           ? reserva
-          : [...principal, ...reserva];
+          : [...principal, ...reserva],
+    [principal, reserva, publico],
+  );
+
+  // Os filtros só oferecem o que existe: empresas com gente na lista escolhida
+  // e, dentro da empresa, os setores que têm alguém.
+  const empresasDisponiveis = useMemo(
+    () => GRUPOS.filter((g) => base.some((i) => i.grupo === g)),
+    [base],
+  );
+  const empresaAtiva =
+    empresa !== "todas" && empresasDisponiveis.includes(empresa) ? empresa : "todas";
+
+  const setoresDisponiveis = useMemo(() => {
+    const comGente = new Set(
+      base.filter((i) => empresaAtiva === "todas" || i.grupo === empresaAtiva).map(setorDe),
+    );
+    return [...setores, SEM_SETOR].filter((s) => comGente.has(s));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, empresaAtiva, setores]);
+  const setorAtivo = setor !== "todos" && setoresDisponiveis.includes(setor) ? setor : "todos";
+
+  const participantes = useMemo(() => {
     const jaSorteados = new Set(ganhadores.map((g) => g.id));
     return base.filter((i) => {
-      if (empresa !== "todas" && i.grupo !== empresa) return false;
-      if (setor !== "todos" && setorDe(i) !== setor) return false;
+      if (empresaAtiva !== "todas" && i.grupo !== empresaAtiva) return false;
+      if (setorAtivo !== "todos" && setorDe(i) !== setorAtivo) return false;
       if (semRepetir && jaSorteados.has(i.id)) return false;
       return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [principal, reserva, publico, empresa, setor, semRepetir, ganhadores, setores]);
+  }, [base, empresaAtiva, setorAtivo, semRepetir, ganhadores, setores]);
 
   function sortear() {
     if (participantes.length === 0 || girando !== null) return;
@@ -117,26 +139,26 @@ export function Sorteio({
               <option value="todos">Lista principal + reserva</option>
             </select>
             <select
-              value={empresa}
+              value={empresaAtiva}
               onChange={(e) => setEmpresa(e.target.value as "todas" | Grupo)}
               aria-label="Empresa que participa"
               className={entrada}
             >
               <option value="todas">Todas as empresas</option>
-              {GRUPOS.map((g) => (
+              {empresasDisponiveis.map((g) => (
                 <option key={g} value={g}>
                   {NOME_GRUPO[g]}
                 </option>
               ))}
             </select>
             <select
-              value={setor}
+              value={setorAtivo}
               onChange={(e) => setSetor(e.target.value)}
               aria-label="Setor que participa"
               className={entrada}
             >
               <option value="todos">Todos os setores</option>
-              {[...setores, SEM_SETOR].map((s) => (
+              {setoresDisponiveis.map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>
