@@ -15,6 +15,7 @@ import {
   type Grupo,
   type Inscricao,
 } from "@/components/admin/comum";
+import { CadastrarPessoa } from "@/components/admin/CadastrarPessoa";
 
 export type AcoesInscricao = {
   ocupado: string | null;
@@ -44,6 +45,7 @@ export function ListaInscricoes({
   setores,
   empresaInicial,
   acoes,
+  onCadastrada,
 }: {
   lista: "principal" | "reserva";
   pessoas: Inscricao[];
@@ -51,6 +53,7 @@ export function ListaInscricoes({
   setores: string[];
   empresaInicial: Grupo | null;
   acoes: AcoesInscricao;
+  onCadastrada: () => void;
 }) {
   const [busca, setBusca] = useState("");
   const [empresa, setEmpresa] = useState<"todas" | Grupo>(empresaInicial ?? "todas");
@@ -64,9 +67,9 @@ export function ListaInscricoes({
       if (empresa !== "todas" && i.grupo !== empresa) return false;
       if (setor !== "todos" && setorDe(i) !== setor) return false;
       if (!termo) return true;
-      return normalizar(`${i.nome_completo} ${i.email} ${i.telefone} ${i.cargo ?? ""}`).includes(
-        termo,
-      );
+      return normalizar(
+        `${i.nome_completo} ${i.email ?? ""} ${i.telefone} ${i.cargo ?? ""}`,
+      ).includes(termo);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pessoas, busca, empresa, setor, setores]);
@@ -97,7 +100,7 @@ export function ListaInscricoes({
         posicao.get(i.id) ?? "",
         i.nome_completo,
         i.telefone,
-        i.email,
+        i.email ?? "",
         NOME_GRUPO[i.grupo],
         i.setor ?? "",
         i.cargo ?? "",
@@ -230,6 +233,7 @@ export function ListaInscricoes({
           </select>
         </div>
         <div className="flex gap-2 xl:ml-auto">
+          <CadastrarPessoa lista={lista} setores={setores} onCadastrada={onCadastrada} />
           <button
             type="button"
             onClick={exportar}

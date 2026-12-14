@@ -54,7 +54,7 @@ export function SetoresAba({
     return pessoas
       .filter((i) => setorDe(i) === atual)
       .filter((i) => empresa === "todas" || i.grupo === empresa)
-      .filter((i) => !termo || normalizar(`${i.nome_completo} ${i.email}`).includes(termo))
+      .filter((i) => !termo || normalizar(`${i.nome_completo} ${i.email ?? ""}`).includes(termo))
       .sort((a, b) => a.nome_completo.localeCompare(b.nome_completo, "pt-BR"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pessoas, atual, busca, empresa, setores]);

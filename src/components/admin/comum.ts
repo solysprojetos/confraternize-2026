@@ -5,7 +5,8 @@ export type Inscricao = {
   id: string;
   nome_completo: string;
   telefone: string;
-  email: string;
+  /** Vazio para quem o admin cadastrou sem e-mail. */
+  email: string | null;
   grupo: "sgroup" | "solys" | "grupo_support" | "parceiros" | "convidados";
   created_at: string;
   comparecera?: boolean | null;

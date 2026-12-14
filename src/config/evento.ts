@@ -46,18 +46,14 @@ export const evento = {
  */
 /**
  * Inscrições encerradas: com true, a página mostra o aviso no lugar do botão
- * de confirmação. Reabertas em 07/12 — o banco voltou a aceitar inscrições
- * (migração 20261207120000_reabre_inscricoes). Para encerrar de novo, mude
- * para true aqui e recrie o bloqueio no banco.
+ * de confirmação. Encerradas de novo em 14/12 — o banco recusa inscrições
+ * públicas (migração 20261214120000_encerra_e_cadastro_pelo_admin); o admin
+ * ainda cadastra pessoas pela área restrita. Para reabrir, mude para false
+ * aqui e libere o gatilho limita_inscricoes no banco.
  */
-export const inscricoesEncerradas = false;
+export const inscricoesEncerradas = true;
 
-export const setores = [
-  "Administrativo",
-  "Consultor",
-  "Gerente",
-  "Diretoria",
-];
+export const setores = ["Administrativo", "Consultor", "Gerente", "Diretoria"];
 
 export const videoConvite = {
   // Arquivo do vídeo (MP4 H.264 recomendado). Enquanto estiver vazio, a

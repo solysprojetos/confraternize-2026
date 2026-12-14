@@ -490,6 +490,7 @@ export function AdminPage() {
               setores={setores}
               empresaInicial={empresaInicial}
               acoes={acoes}
+              onCadastrada={carregar}
             />
           )}
           {secao === "setores" && (
