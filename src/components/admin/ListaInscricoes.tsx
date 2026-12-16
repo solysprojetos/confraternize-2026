@@ -68,7 +68,7 @@ export function ListaInscricoes({
       if (setor !== "todos" && setorDe(i) !== setor) return false;
       if (!termo) return true;
       return normalizar(
-        `${i.nome_completo} ${i.email ?? ""} ${i.telefone} ${i.cargo ?? ""}`,
+        `${i.nome_completo} ${i.email ?? ""} ${i.telefone} ${i.cargo ?? ""} ${i.acompanhante ?? ""}`,
       ).includes(termo);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -92,6 +92,7 @@ export function ListaInscricoes({
         "Empresa",
         "Setor",
         "Cargo",
+        "Acompanhante",
         "Lista",
         "Convite por e-mail",
         "Data da inscrição",
@@ -104,6 +105,7 @@ export function ListaInscricoes({
         NOME_GRUPO[i.grupo],
         i.setor ?? "",
         i.cargo ?? "",
+        i.acompanhante ?? "",
         ehReserva(i) ? "Cadastro reserva" : "Lista principal",
         i.convite_enviado ? "Enviado" : "Na fila",
         new Date(i.created_at).toLocaleString("pt-BR"),
@@ -313,6 +315,11 @@ export function ListaInscricoes({
                     </td>
                     <td className="px-4 py-2.5">
                       <p className="truncate font-medium text-foreground">{i.nome_completo}</p>
+                      {i.acompanhante && (
+                        <p className="truncate text-xs text-muted-foreground">
+                          + acompanhante: {i.acompanhante}
+                        </p>
+                      )}
                       <p className="truncate text-xs text-muted-foreground">{i.email}</p>
                     </td>
                     <td className="px-4 py-2.5">{seletorEmpresa(i)}</td>
@@ -338,6 +345,11 @@ export function ListaInscricoes({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-medium text-foreground">{i.nome_completo}</p>
+                    {i.acompanhante && (
+                      <p className="truncate text-xs text-muted-foreground">
+                        + acompanhante: {i.acompanhante}
+                      </p>
+                    )}
                     <p className="truncate text-xs text-muted-foreground">{i.email}</p>
                   </div>
                   <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">

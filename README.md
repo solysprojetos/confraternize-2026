@@ -12,6 +12,7 @@ nenhuma dependência externa de edição.
 | ------------------------------------------------ | ----------------------------------------------------------- |
 | Site de inscrição (link para divulgar)           | https://confragrupos.online/                                |
 | Área restrita (lista de inscritos, requer login) | https://confragrupos.online/#/admin                         |
+| Inscrição só da SGroup (sem vídeo)               | https://confragrupos.online/#/sgroup                        |
 | Recepção do evento (validar entrada, requer login) | https://confragrupos.online/#/recepcao                      |
 | Espelho na Vercel                                | mesmo conteúdo, atualizado a cada push no `main`            |
 | Deploys                                          | https://github.com/solysprojetos/confraternize-2026/actions |
