@@ -12,6 +12,7 @@ nenhuma dependência externa de edição.
 | ------------------------------------------------ | ----------------------------------------------------------- |
 | Site de inscrição (link para divulgar)           | https://confragrupos.online/                                |
 | Área restrita (lista de inscritos, requer login) | https://confragrupos.online/#/admin                         |
+| Recepção do evento (validar entrada, requer login) | https://confragrupos.online/#/recepcao                      |
 | Espelho na Vercel                                | mesmo conteúdo, atualizado a cada push no `main`            |
 | Deploys                                          | https://github.com/solysprojetos/confraternize-2026/actions |
 | Banco de dados (Supabase, projeto próprio)       | https://supabase.com/dashboard/project/qozuvdhqhpzpreusvkkr |
