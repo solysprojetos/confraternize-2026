@@ -12,11 +12,26 @@ import {
 
 type Publico = "principal" | "reserva" | "todos";
 
+/** Quantidades prontas para sortear de uma vez; outro valor é digitado. */
+const QUANTIDADES = [1, 3, 4, 5, 10];
+const QUANTIDADE_MAXIMA = 500;
+
 /** Índice aleatório sem viés perceptível, com o gerador seguro do navegador. */
 function indiceAleatorio(tamanho: number): number {
   const aleatorio = new Uint32Array(1);
   crypto.getRandomValues(aleatorio);
   return (aleatorio[0] ?? 0) % tamanho;
+}
+
+/** Escolhe `quantos` itens diferentes da lista, sem repetir ninguém. */
+function amostra<T>(lista: T[], quantos: number): T[] {
+  const copia = [...lista];
+  const total = Math.min(quantos, copia.length);
+  for (let i = 0; i < total; i += 1) {
+    const j = i + indiceAleatorio(copia.length - i);
+    [copia[i], copia[j]] = [copia[j] as T, copia[i] as T];
+  }
+  return copia.slice(0, total);
 }
 
 export function Sorteio({
@@ -33,7 +48,11 @@ export function Sorteio({
   const [setor, setSetor] = useState("todos");
   const [semRepetir, setSemRepetir] = useState(true);
   const [ganhadores, setGanhadores] = useState<Inscricao[]>([]);
-  const [sorteado, setSorteado] = useState<Inscricao | null>(null);
+  /** Quem saiu na última rodada (um ou vários, conforme a quantidade). */
+  const [sorteados, setSorteados] = useState<Inscricao[]>([]);
+  const [quantidade, setQuantidade] = useState(1);
+  /** Texto do campo "outro valor"; vazio quando vale um dos botões. */
+  const [outraQuantidade, setOutraQuantidade] = useState("");
   /** Nome que passa na tela enquanto o sorteio "gira". */
   const [girando, setGirando] = useState<string | null>(null);
   const temporizador = useRef<number | null>(null);
@@ -89,24 +108,28 @@ export function Sorteio({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, empresaAtiva, setorAtivo, semRepetir, ganhadores, setores]);
 
+  /** Quantos saem de fato: nunca mais do que há participando. */
+  const quantos = Math.min(quantidade, participantes.length);
+
   function sortear() {
     if (participantes.length === 0 || girando !== null) return;
-    const escolhido = participantes[indiceAleatorio(participantes.length)];
-    if (!escolhido) return;
+    const escolhidos = amostra(participantes, quantos);
+    if (escolhidos.length === 0) return;
     const concluir = () => {
       setGirando(null);
-      setSorteado(escolhido);
-      setGanhadores((atual) => [escolhido, ...atual]);
+      setSorteados(escolhidos);
+      // A lista mostra o mais recente em cima
+      setGanhadores((atual) => [...[...escolhidos].reverse(), ...atual]);
     };
     const semAnimacao =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (semAnimacao || participantes.length === 1) {
+    if (semAnimacao || participantes.length <= escolhidos.length) {
       concluir();
       return;
     }
     // Os nomes passam rápido por uns 2 segundos antes de revelar o sorteado
-    setSorteado(null);
+    setSorteados([]);
     let voltas = 0;
     temporizador.current = window.setInterval(() => {
       voltas += 1;
@@ -179,6 +202,26 @@ export function Sorteio({
       .filter(Boolean)
       .join(" · ");
 
+  const rotuloPalco =
+    girando !== null
+      ? "Sorteando..."
+      : sorteados.length > 1
+        ? "Sorteados"
+        : sorteados.length === 1
+          ? "Sorteado"
+          : "Pronto para sortear";
+  const rotuloBotao =
+    quantidade > 1
+      ? `Sortear ${quantos > 0 ? quantos : quantidade}`
+      : sorteados.length > 0
+        ? "Sortear de novo"
+        : "Sortear";
+  const contagem =
+    participantes.length === 0
+      ? "Ninguém participa com esses filtros."
+      : `${participantes.length} ${participantes.length === 1 ? "pessoa participa" : "pessoas participam"}` +
+        (quantidade > participantes.length ? ` — só dá para sortear ${participantes.length}` : "");
+
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-5">
@@ -232,12 +275,57 @@ export function Sorteio({
             />
             Não repetir quem já foi sorteado
           </label>
+
+          <p className="mt-4 text-sm font-semibold text-foreground">Quantos sortear por vez</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {QUANTIDADES.map((q) => {
+              const ativo = outraQuantidade === "" && quantidade === q;
+              return (
+                <button
+                  key={q}
+                  type="button"
+                  aria-pressed={ativo}
+                  onClick={() => {
+                    setQuantidade(q);
+                    setOutraQuantidade("");
+                  }}
+                  className={`inline-flex h-10 min-w-10 items-center justify-center rounded-lg border px-3 text-sm font-semibold tabular-nums transition-colors ${
+                    ativo
+                      ? "border-transparent bg-gold text-navy-deep"
+                      : "border-border text-foreground hover:bg-accent"
+                  }`}
+                >
+                  {q}
+                </button>
+              );
+            })}
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={QUANTIDADE_MAXIMA}
+              value={outraQuantidade}
+              onChange={(e) => {
+                const texto = e.target.value;
+                setOutraQuantidade(texto);
+                const n = Math.floor(Number(texto));
+                if (texto !== "" && Number.isFinite(n) && n >= 1) {
+                  setQuantidade(Math.min(n, QUANTIDADE_MAXIMA));
+                } else {
+                  setQuantidade(1);
+                }
+              }}
+              placeholder="Outro valor"
+              aria-label="Outra quantidade para sortear"
+              className={`${entrada} w-32`}
+            />
+          </div>
         </section>
 
         {/* Palco do sorteio */}
         <section className="rounded-xl bg-navy-deep px-5 py-10 text-center text-primary-foreground sm:py-14">
           <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-gold">
-            {girando !== null ? "Sorteando..." : sorteado ? "Sorteado" : "Pronto para sortear"}
+            {rotuloPalco}
           </p>
           <div
             className="mt-5 flex min-h-[8.5rem] flex-col items-center justify-center"
@@ -247,13 +335,33 @@ export function Sorteio({
               <p className="font-display text-[clamp(2rem,6vw,3.75rem)] leading-tight text-primary-foreground/50">
                 {girando}
               </p>
-            ) : sorteado ? (
+            ) : sorteados.length === 1 && sorteados[0] ? (
               <>
                 <p className="font-display text-[clamp(2.25rem,7vw,4.5rem)] leading-[1.05] text-gold">
-                  {sorteado.nome_completo}
+                  {sorteados[0].nome_completo}
                 </p>
-                <p className="mt-3 text-sm text-primary-foreground/70">{detalhe(sorteado)}</p>
+                <p className="mt-3 text-sm text-primary-foreground/70">{detalhe(sorteados[0])}</p>
               </>
+            ) : sorteados.length > 1 ? (
+              <ol
+                className={`grid w-full gap-x-8 gap-y-4 text-left ${
+                  sorteados.length > 5 ? "sm:grid-cols-2" : "max-w-xl"
+                }`}
+              >
+                {sorteados.map((s, n) => (
+                  <li key={s.id} className="flex items-baseline gap-3">
+                    <span className="w-7 shrink-0 text-right text-sm font-semibold tabular-nums text-primary-foreground/50">
+                      {n + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-display text-[clamp(1.25rem,3vw,2rem)] leading-tight text-gold [overflow-wrap:anywhere]">
+                        {s.nome_completo}
+                      </p>
+                      <p className="mt-0.5 text-xs text-primary-foreground/70">{detalhe(s)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
             ) : (
               <p className="max-w-sm text-sm text-primary-foreground/60">
                 Escolha quem participa e clique em sortear. O nome aparece aqui, grande, para
@@ -268,13 +376,9 @@ export function Sorteio({
             className="mt-6 inline-flex h-12 items-center justify-center gap-2.5 rounded-lg bg-gold px-8 text-base font-semibold text-navy-deep transition-transform hover:-translate-y-px active:translate-y-0 disabled:opacity-50"
           >
             <PartyPopper className="size-5" aria-hidden="true" />
-            {sorteado ? "Sortear de novo" : "Sortear"}
+            {rotuloBotao}
           </button>
-          <p className="mt-4 text-xs text-primary-foreground/50">
-            {participantes.length === 0
-              ? "Ninguém participa com esses filtros."
-              : `${participantes.length} ${participantes.length === 1 ? "pessoa participa" : "pessoas participam"}`}
-          </p>
+          <p className="mt-4 text-xs text-primary-foreground/50">{contagem}</p>
           <button
             type="button"
             onClick={abrirTelao}
@@ -301,7 +405,7 @@ export function Sorteio({
               onClick={() => {
                 if (!window.confirm("Limpar a lista de sorteados?")) return;
                 setGanhadores([]);
-                setSorteado(null);
+                setSorteados([]);
               }}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
             >
@@ -373,22 +477,48 @@ export function Sorteio({
             aria-live="polite"
           >
             <p className="text-[clamp(0.875rem,1.6vw,1.75rem)] font-semibold uppercase tracking-[0.35em] text-gold">
-              {girando !== null ? "Sorteando..." : sorteado ? "Sorteado" : "Pronto para sortear"}
+              {rotuloPalco}
             </p>
             <div className="mt-[3vh] flex min-h-[38vh] w-full flex-col items-center justify-center">
               {girando !== null ? (
                 <p className="font-display text-[clamp(2.5rem,8.5vw,10rem)] uppercase leading-[1.02] text-primary-foreground/45 [overflow-wrap:anywhere]">
                   {girando}
                 </p>
-              ) : sorteado ? (
+              ) : sorteados.length === 1 && sorteados[0] ? (
                 <>
                   <p className="font-display text-[clamp(2.75rem,9.5vw,11rem)] uppercase leading-[1.02] text-gold [overflow-wrap:anywhere]">
-                    {sorteado.nome_completo}
+                    {sorteados[0].nome_completo}
                   </p>
                   <p className="mt-[3vh] text-[clamp(1rem,2.4vw,2.5rem)] text-primary-foreground/75">
-                    {detalhe(sorteado)}
+                    {detalhe(sorteados[0])}
                   </p>
                 </>
+              ) : sorteados.length > 1 ? (
+                <ol
+                  className={`grid max-h-[62vh] w-full gap-x-[4vw] overflow-y-auto text-left ${
+                    sorteados.length > 10
+                      ? "grid-cols-3 gap-y-[1.2vh] text-[clamp(1rem,2vw,2.25rem)]"
+                      : sorteados.length > 5
+                        ? "grid-cols-2 gap-y-[1.8vh] text-[clamp(1.25rem,3vw,3.5rem)]"
+                        : "max-w-[80vw] gap-y-[2.2vh] text-[clamp(1.5rem,4.4vw,5rem)]"
+                  }`}
+                >
+                  {sorteados.map((s, n) => (
+                    <li key={s.id} className="flex items-baseline gap-[0.6em]">
+                      <span className="w-[1.6em] shrink-0 text-right text-[0.55em] font-semibold tabular-nums text-primary-foreground/50">
+                        {n + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-display uppercase leading-[1.05] text-gold [overflow-wrap:anywhere]">
+                          {s.nome_completo}
+                        </p>
+                        <p className="mt-[0.2em] text-[0.4em] text-primary-foreground/75">
+                          {detalhe(s)}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
               ) : (
                 <p className="font-display text-[clamp(2rem,6vw,6.5rem)] leading-tight text-primary-foreground/30">
                   Quem será?
@@ -405,13 +535,10 @@ export function Sorteio({
               className="inline-flex h-[clamp(3rem,7vh,5rem)] items-center justify-center gap-3 rounded-xl bg-gold px-[clamp(2rem,5vw,5rem)] text-[clamp(1rem,2vw,2rem)] font-semibold text-navy-deep transition-transform hover:-translate-y-px active:translate-y-0 disabled:opacity-50"
             >
               <PartyPopper className="size-[1.2em]" aria-hidden="true" />
-              {sorteado ? "Sortear de novo" : "Sortear"}
+              {rotuloBotao}
             </button>
             <p className="text-[clamp(0.75rem,1.1vw,1.125rem)] text-primary-foreground/50">
-              {quemParticipa} ·{" "}
-              {participantes.length === 0
-                ? "ninguém participa com esses filtros"
-                : `${participantes.length} ${participantes.length === 1 ? "pessoa participa" : "pessoas participam"}`}
+              {quemParticipa} · {contagem.replace(/^N/, "n").replace(/\.$/, "")}
               {ganhadores.length > 0 &&
                 ` · ${ganhadores.length} já ${ganhadores.length === 1 ? "sorteado" : "sorteados"}`}
             </p>
