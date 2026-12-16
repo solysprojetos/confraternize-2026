@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { InscricaoPage } from "@/components/InscricaoPage";
 import { AdminPage } from "@/components/AdminPage";
 import { RecepcaoPage } from "@/components/RecepcaoPage";
 import { SGroupPage } from "@/components/SGroupPage";
 import "@/styles.css";
 
 // Roteamento por hash para funcionar em hospedagem estática:
-// site normal em "/", área restrita em "#/admin", recepção em "#/recepcao",
-// inscrição só da SGroup (sem vídeo) em "#/sgroup"
+// inscrição da SGroup em "/", área restrita em "#/admin", recepção em "#/recepcao"
 function App() {
   const [hash, setHash] = useState(window.location.hash);
   useEffect(() => {
@@ -18,8 +16,9 @@ function App() {
   }, []);
   if (hash.startsWith("#/admin")) return <AdminPage />;
   if (hash.startsWith("#/recepcao")) return <RecepcaoPage />;
-  if (hash.startsWith("#/sgroup")) return <SGroupPage />;
-  return <InscricaoPage />;
+  // O site abre direto na inscrição da SGroup, sem vídeo. A página antiga do
+  // convite (InscricaoPage, com os vídeos) ficou fora do ar.
+  return <SGroupPage />;
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
