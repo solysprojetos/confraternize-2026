@@ -23,6 +23,7 @@ type Pessoa = {
   setor: string | null;
   checkin_em: string | null;
   checkin_por: string | null;
+  acompanhante?: string | null;
 };
 
 type Aviso =
@@ -47,7 +48,10 @@ const campo =
 const hora = (iso: string) =>
   new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-const detalhe = (p: Pessoa) => [ROTULO_GRUPO[p.grupo], p.setor].filter(Boolean).join(" · ");
+const detalhe = (p: Pessoa) =>
+  [ROTULO_GRUPO[p.grupo], p.setor, p.acompanhante && `+ acompanhante: ${p.acompanhante}`]
+    .filter(Boolean)
+    .join(" · ");
 
 /** O QR code do convite traz "CONFRA2026:<id da inscrição>". */
 function idDoQr(texto: string): string | null {
@@ -339,6 +343,7 @@ export function RecepcaoPage() {
       setor: r.setor,
       checkin_em: r.checkin_em,
       checkin_por: r.checkin_por,
+      acompanhante: r.acompanhante ?? null,
     };
     guardar(pessoa);
     setAviso({ tipo: r.ja_validada ? "repetida" : "liberada", pessoa });

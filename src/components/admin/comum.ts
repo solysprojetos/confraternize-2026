@@ -17,6 +17,8 @@ export type Inscricao = {
   lembrete_vespera_enviado?: boolean | null;
   coordenador_id?: string | null;
   cadastro_reserva?: boolean | null;
+  /** Nome do acompanhante (inscrição da SGroup). */
+  acompanhante?: string | null;
 };
 
 export type Grupo = Inscricao["grupo"];
