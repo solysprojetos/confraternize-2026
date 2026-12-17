@@ -16,6 +16,7 @@ function App() {
   }, []);
   if (hash.startsWith("#/admin")) return <AdminPage />;
   if (hash.startsWith("#/recepcao")) return <RecepcaoPage />;
+  if (hash.startsWith("#/solys")) return <SGroupPage key="solys" empresa="solys" />;
   // O site abre direto na inscrição da SGroup, sem vídeo. A página antiga do
   // convite (InscricaoPage, com os vídeos) ficou fora do ar.
   return <SGroupPage />;

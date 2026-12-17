@@ -5,16 +5,43 @@ import { evento } from "@/config/evento";
 import { digitosDoTelefone, formatarTelefone } from "@/lib/telefone";
 import sgroupPng from "@/assets/logos/sgroup.png";
 import sgroupWebp from "@/assets/logos/sgroup.webp";
+import solysPng from "@/assets/logos/solys.png";
+import solysWebp from "@/assets/logos/solys.webp";
 
 /**
- * Inscrição própria da SGroup (link #/sgroup): só o formulário, sem vídeo.
- * A regra do acompanhante também é conferida no banco (sgroup_inscrever).
+ * Inscrição própria de cada empresa, só o formulário, sem vídeo: a SGroup na
+ * raiz do site (e em #/sgroup) e a Solys em #/solys. As regras de cargo e de
+ * acompanhante também são conferidas no banco (sgroup_inscrever e
+ * solys_inscrever).
  */
-const CARGOS = ["Administrativo", "Consultor", "Coordenador", "Gerente", "Diretor"] as const;
-type Cargo = (typeof CARGOS)[number];
+const EMPRESAS = {
+  sgroup: {
+    nome: "SGroup Nacional",
+    png: sgroupPng,
+    webp: sgroupWebp,
+    rpc: "sgroup_inscrever",
+    cargos: ["Administrativo", "Consultor", "Coordenador", "Gerente", "Diretor"],
+  },
+  solys: {
+    nome: "Solys Gestão Administrativa",
+    png: solysPng,
+    webp: solysWebp,
+    rpc: "solys_inscrever",
+    cargos: [
+      "Administrativo",
+      "Influenciador",
+      "Jurídico",
+      "Coordenador",
+      "Gerente",
+      "Diretor",
+      "Parceiros",
+    ],
+  },
+};
+export type EmpresaDoLink = keyof typeof EMPRESAS;
 
 /** Só estes cargos podem levar acompanhante. */
-const PODE_ACOMPANHANTE: Cargo[] = ["Coordenador", "Gerente", "Diretor"];
+const PODE_ACOMPANHANTE = ["Coordenador", "Gerente", "Diretor"];
 
 const rotulo = "block text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground/70";
 const campo =
@@ -30,11 +57,12 @@ type Erros = Partial<
   Record<"nome" | "telefone" | "email" | "cargo" | "acompanhante" | "form", string>
 >;
 
-export function SGroupPage() {
+export function SGroupPage({ empresa = "sgroup" }: { empresa?: EmpresaDoLink }) {
+  const { nome: nomeEmpresa, png, webp, rpc, cargos } = EMPRESAS[empresa];
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
   const [email, setEmail] = useState("");
-  const [cargo, setCargo] = useState<Cargo | "">("");
+  const [cargo, setCargo] = useState("");
   const [leva, setLeva] = useState(false);
   const [acompanhante, setAcompanhante] = useState("");
   const [erros, setErros] = useState<Erros>({});
@@ -74,7 +102,7 @@ export function SGroupPage() {
     }
     setEnviando(true);
     const id = crypto.randomUUID();
-    const { error } = await db.rpc("sgroup_inscrever", {
+    const { error } = await db.rpc(rpc, {
       p_id: id,
       p_nome: nome.trim(),
       p_telefone: telefone.trim(),
@@ -121,8 +149,8 @@ export function SGroupPage() {
       <div className="mx-auto w-full max-w-xl">
         <header className="border-b border-border py-6 text-center">
           <picture>
-            <source srcSet={sgroupWebp} type="image/webp" />
-            <img src={sgroupPng} alt="SGroup Nacional" className="mx-auto h-16 object-contain" />
+            <source srcSet={webp} type="image/webp" />
+            <img src={png} alt={nomeEmpresa} className="mx-auto h-16 object-contain" />
           </picture>
           <h1 className="mt-6 font-display text-[clamp(2rem,8vw,3.2rem)] font-normal uppercase leading-[1] tracking-[0.01em]">
             Confraternização <span className="italic text-gold-texto">2026</span>
@@ -147,7 +175,9 @@ export function SGroupPage() {
               className="mx-auto mt-8 w-56 border border-border bg-white p-2"
             />
             <p className="mt-5 text-base font-semibold uppercase">{nome.trim()}</p>
-            <p className="mt-1 text-sm text-muted-foreground">SGroup Nacional · {cargo}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {cargo === "Parceiros" ? "Parceiros" : `${nomeEmpresa} · ${cargo}`}
+            </p>
             {comAcompanhante && (
               <p className="mt-1 text-sm text-muted-foreground">
                 Acompanhante:{" "}
@@ -170,7 +200,7 @@ export function SGroupPage() {
           <form onSubmit={enviar} noValidate className="space-y-8 pt-10">
             <div className="text-center">
               <p className="text-[10px] font-medium uppercase tracking-[0.36em] text-gold-texto">
-                SGroup Nacional
+                {nomeEmpresa}
               </p>
               <h2 className="mt-3 font-display text-3xl font-normal uppercase">
                 Confirme sua presença
@@ -227,7 +257,7 @@ export function SGroupPage() {
             <fieldset>
               <legend className={rotulo}>Qual é o seu cargo</legend>
               <div className="mt-4 grid grid-cols-2 gap-2.5">
-                {CARGOS.map((c) => (
+                {cargos.map((c) => (
                   <label key={c} className={opcao(cargo === c)}>
                     <input
                       type="radio"
