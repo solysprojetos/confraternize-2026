@@ -32,6 +32,8 @@ type Premio = {
   /** Lista vazia quer dizer todos os setores. */
   setores: string[];
   sexo: Sexo;
+  /** Divide os sorteados igualmente entre as empresas que concorrem. */
+  por_empresa: boolean;
 };
 
 type Guardado = { id: string; premio: string | null };
@@ -69,6 +71,36 @@ function amostra<T>(lista: T[], quantos: number): T[] {
   return copia.slice(0, total);
 }
 
+/**
+ * Sorteia dividindo igualmente entre as empresas: a cada nome, a vez é de uma
+ * das empresas que menos ganharam até ali (o empate se resolve na sorte).
+ * `jaGanharam` traz quantos cada empresa já levou em rodadas anteriores.
+ */
+function amostraPorEmpresa(
+  lista: Inscricao[],
+  quantos: number,
+  jaGanharam: Partial<Record<Grupo, number>>,
+): Inscricao[] {
+  const filas = new Map<Grupo, Inscricao[]>();
+  for (const pessoa of lista) {
+    filas.set(pessoa.grupo, [...(filas.get(pessoa.grupo) ?? []), pessoa]);
+  }
+  const ganhos = new Map<Grupo, number>([...filas.keys()].map((g) => [g, jaGanharam[g] ?? 0]));
+  const escolhidos: Inscricao[] = [];
+  while (escolhidos.length < quantos) {
+    const comGente = [...filas.entries()].filter(([, fila]) => fila.length > 0);
+    if (comGente.length === 0) break;
+    const menor = Math.min(...comGente.map(([g]) => ganhos.get(g) ?? 0));
+    const daVez = comGente.filter(([g]) => (ganhos.get(g) ?? 0) === menor);
+    const [grupo, fila] = daVez[indiceAleatorio(daVez.length)] as [Grupo, Inscricao[]];
+    const [pessoa] = fila.splice(indiceAleatorio(fila.length), 1);
+    if (!pessoa) break;
+    escolhidos.push(pessoa);
+    ganhos.set(grupo, (ganhos.get(grupo) ?? 0) + 1);
+  }
+  return escolhidos;
+}
+
 export function Sorteio({
   principal,
   reserva,
@@ -85,6 +117,8 @@ export function Sorteio({
   /** Setores marcados; nenhum marcado vale como todos. */
   const [setoresMarcados, setSetoresMarcados] = useState<string[]>([]);
   const [semRepetir, setSemRepetir] = useState(true);
+  /** Divide os sorteados igualmente entre as empresas que concorrem. */
+  const [porEmpresa, setPorEmpresa] = useState(true);
   const [ganhadores, setGanhadores] = useState<Inscricao[]>([]);
   /** Prêmio escolhido na lista de prêmios; nulo no sorteio livre. */
   const [premio, setPremio] = useState<Premio | null>(null);
@@ -99,7 +133,7 @@ export function Sorteio({
   useEffect(() => {
     void db
       .from("sorteio_premios")
-      .select("id, nome, quantidade, empresas, setores, sexo")
+      .select("id, nome, quantidade, empresas, setores, sexo, por_empresa")
       .order("created_at", { ascending: true })
       .then(({ data, error }) => {
         if (error) setAvisoPremio("Não foi possível carregar os prêmios.");
@@ -124,8 +158,15 @@ export function Sorteio({
     setSalvandoPremio(true);
     const { data, error } = await db
       .from("sorteio_premios")
-      .insert({ nome, quantidade: n, empresas: empresasAtivas, setores: setoresAtivos, sexo })
-      .select("id, nome, quantidade, empresas, setores, sexo")
+      .insert({
+        nome,
+        quantidade: n,
+        empresas: empresasAtivas,
+        setores: setoresAtivos,
+        sexo,
+        por_empresa: porEmpresa,
+      })
+      .select("id, nome, quantidade, empresas, setores, sexo, por_empresa")
       .single();
     setSalvandoPremio(false);
     if (error || !data) {
@@ -157,6 +198,7 @@ export function Sorteio({
         : p.empresas.map((g) => NOME_GRUPO[g]).join(" + "),
       p.setores.length === 0 ? "todos os setores" : p.setores.join(" + "),
       p.sexo === "todos" ? null : NOME_SEXO[p.sexo].toLowerCase(),
+      p.por_empresa ? "dividido entre as empresas" : null,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -202,6 +244,7 @@ export function Sorteio({
     setSetoresMarcados(p.setores);
     setSexo(p.sexo);
     setSemRepetir(true);
+    setPorEmpresa(p.por_empresa);
     const faltam = Math.max(1, p.quantidade - jaSairam(p));
     setQuantidade(faltam);
     setOutraQuantidade(QUANTIDADES.includes(faltam) ? "" : String(faltam));
@@ -286,7 +329,16 @@ export function Sorteio({
 
   function sortear() {
     if (participantes.length === 0 || girando !== null) return;
-    const escolhidos = amostra(participantes, quantos);
+    // Na divisão por empresa conta quem já ganhou este prêmio (ou, no sorteio
+    // livre, todos os sorteados), para as rodadas seguintes compensarem.
+    const jaGanharam: Partial<Record<Grupo, number>> = {};
+    for (const g of ganhadores) {
+      if (premio && premioDe[g.id] !== premio.nome) continue;
+      jaGanharam[g.grupo] = (jaGanharam[g.grupo] ?? 0) + 1;
+    }
+    const escolhidos = porEmpresa
+      ? amostraPorEmpresa(participantes, quantos, jaGanharam)
+      : amostra(participantes, quantos);
     if (escolhidos.length === 0) return;
     const concluir = () => {
       setGirando(null);
@@ -587,6 +639,15 @@ export function Sorteio({
               className="size-4 accent-[var(--gold-deep)]"
             />
             Não repetir quem já foi sorteado
+          </label>
+          <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm text-foreground">
+            <input
+              type="checkbox"
+              checked={porEmpresa}
+              onChange={(e) => setPorEmpresa(e.target.checked)}
+              className="size-4 accent-[var(--gold-deep)]"
+            />
+            Dividir igualmente entre as empresas (um de cada, sem repetir empresa antes da hora)
           </label>
 
           <p className="mt-4 text-sm font-semibold text-foreground">Quantos sortear por vez</p>
