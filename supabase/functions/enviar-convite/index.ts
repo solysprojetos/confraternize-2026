@@ -37,7 +37,7 @@ const EVENTO = {
   inicioLembreteSemana: "2026-12-12",
   inicioLembreteVespera: "2026-12-18",
   horario: "16h30",
-  endereco: "Av. Godofredo Maciel, 1179 – Maraponga, Fortaleza – CE, 60714-175",
+  endereco: "Cidade Mix – Av. Godofredo Maciel, 1179 – Maraponga, Fortaleza – CE, 60714-175",
   mapa:
     "https://www.google.com/maps/search/?api=1&query=" +
     encodeURIComponent("Av. Godofredo Maciel, 1179 - Maraponga, Fortaleza - CE, 60714-175"),
@@ -134,7 +134,7 @@ function montarEmail(ins: Inscricao, selo: string, abertura: string): string {
       <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto">
         ${linha("Data", "<strong>Sábado, 19/12/2026</strong>")}
         ${linha("Horário", "<strong>" + EVENTO.horario + "</strong>")}
-        ${linha("Local", "Av. Godofredo Maciel, 1179<br>Maraponga, Fortaleza – CE")}
+        ${linha("Local", "<strong>Cidade Mix</strong><br>Av. Godofredo Maciel, 1179<br>Maraponga, Fortaleza – CE<br>CEP 60714-175")}
       </table>
     </td></tr>
   </table>
