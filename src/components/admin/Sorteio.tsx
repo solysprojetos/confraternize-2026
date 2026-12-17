@@ -53,7 +53,8 @@ export function Sorteio({
   /** Empresas marcadas; nenhuma marcada vale como todas. */
   const [empresas, setEmpresas] = useState<Grupo[]>([]);
   const [sexo, setSexo] = useState<Sexo>("todos");
-  const [setor, setSetor] = useState("todos");
+  /** Setores marcados; nenhum marcado vale como todos. */
+  const [setoresMarcados, setSetoresMarcados] = useState<string[]>([]);
   const [semRepetir, setSemRepetir] = useState(true);
   const [ganhadores, setGanhadores] = useState<Inscricao[]>([]);
   /** Quem saiu na última rodada (um ou vários, conforme a quantidade). */
@@ -104,27 +105,29 @@ export function Sorteio({
     return [...setores, SEM_SETOR].filter((s) => comGente.has(s));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, empresas, setores]);
-  const setorAtivo = setor !== "todos" && setoresDisponiveis.includes(setor) ? setor : "todos";
+  const setoresAtivos = setoresMarcados.filter((x) => setoresDisponiveis.includes(x));
+  const noSetor = (i: Inscricao) =>
+    setoresAtivos.length === 0 || setoresAtivos.includes(setorDe(i));
+  const alternarSetor = (x: string) =>
+    setSetoresMarcados((atual) =>
+      atual.includes(x) ? atual.filter((y) => y !== x) : [...atual, x],
+    );
 
   const participantes = useMemo(() => {
     const jaSorteados = new Set(ganhadores.map((g) => g.id));
     return base.filter((i) => {
       if (!naEmpresa(i)) return false;
-      if (setorAtivo !== "todos" && setorDe(i) !== setorAtivo) return false;
+      if (!noSetor(i)) return false;
       if (sexo !== "todos" && i.sexo !== sexo) return false;
       if (semRepetir && jaSorteados.has(i.id)) return false;
       return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, empresas, setorAtivo, sexo, semRepetir, ganhadores, setores]);
+  }, [base, empresas, setoresMarcados, sexo, semRepetir, ganhadores, setores]);
 
   /** Com filtro de sexo, quem está sem sexo definido fica de fora: avisa quantos. */
   const semSexo =
-    sexo === "todos"
-      ? 0
-      : base.filter(
-          (i) => naEmpresa(i) && (setorAtivo === "todos" || setorDe(i) === setorAtivo) && !i.sexo,
-        ).length;
+    sexo === "todos" ? 0 : base.filter((i) => naEmpresa(i) && noSetor(i) && !i.sexo).length;
 
   /** Quantos saem de fato: nunca mais do que há participando. */
   const quantos = Math.min(quantidade, participantes.length);
@@ -212,7 +215,7 @@ export function Sorteio({
     empresasAtivas.length === 0
       ? "Todas as empresas"
       : empresasAtivas.map((g) => NOME_GRUPO[g]).join(" + "),
-    setorAtivo === "todos" ? null : setorAtivo,
+    setoresAtivos.length === 0 ? null : setoresAtivos.join(" + "),
     sexo === "todos" ? null : NOME_SEXO[sexo],
   ]
     .filter(Boolean)
@@ -249,7 +252,7 @@ export function Sorteio({
         {/* Quem participa */}
         <section className={`${cartao} p-4`}>
           <p className="text-sm font-semibold text-foreground">Quem participa</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <select
               value={publico}
               onChange={(e) => setPublico(e.target.value as Publico)}
@@ -269,19 +272,6 @@ export function Sorteio({
               <option value="todos">Feminino e masculino</option>
               <option value="F">Só feminino</option>
               <option value="M">Só masculino</option>
-            </select>
-            <select
-              value={setorAtivo}
-              onChange={(e) => setSetor(e.target.value)}
-              aria-label="Setor que participa"
-              className={entrada}
-            >
-              <option value="todos">Todos os setores</option>
-              {setoresDisponiveis.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
             </select>
           </div>
           <p className="mt-4 text-sm font-semibold text-foreground">Empresas</p>
@@ -304,6 +294,30 @@ export function Sorteio({
                   }`}
                 >
                   {NOME_GRUPO[g]}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-4 text-sm font-semibold text-foreground">Setores</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Marque um ou mais para sortear juntos. Sem nenhum marcado, participam todos.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {setoresDisponiveis.map((x) => {
+              const ativo = setoresAtivos.includes(x);
+              return (
+                <button
+                  key={x}
+                  type="button"
+                  aria-pressed={ativo}
+                  onClick={() => alternarSetor(x)}
+                  className={`inline-flex h-10 items-center justify-center rounded-lg border px-3 text-sm font-medium transition-colors ${
+                    ativo
+                      ? "border-transparent bg-gold text-navy-deep"
+                      : "border-border text-foreground hover:bg-accent"
+                  }`}
+                >
+                  {x}
                 </button>
               );
             })}
