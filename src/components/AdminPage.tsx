@@ -203,6 +203,16 @@ export function AdminPage() {
         "Não foi possível mudar o setor de",
       );
     },
+    mudarSexo(i: Inscricao, sexo: "F" | "M" | null) {
+      if ((i.sexo ?? null) === sexo) return;
+      void executar(
+        i,
+        "admin_definir_sexo",
+        { p_sexo: sexo },
+        { sexo },
+        "Não foi possível mudar o sexo de",
+      );
+    },
     moverReserva(i: Inscricao) {
       const paraReserva = !ehReserva(i);
       const destino = paraReserva ? "o cadastro reserva" : "a lista principal";
