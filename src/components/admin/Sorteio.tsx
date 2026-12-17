@@ -9,6 +9,7 @@ import {
   type Grupo,
   type Inscricao,
 } from "@/components/admin/comum";
+import { premios, type Premio } from "@/config/premios";
 
 type Publico = "principal" | "reserva" | "todos";
 type Sexo = "todos" | "F" | "M";
@@ -17,6 +18,21 @@ const NOME_SEXO: Record<Sexo, string> = {
   F: "Feminino",
   M: "Masculino",
 };
+
+/** Onde os sorteados ficam guardados neste navegador, para não sumirem ao recarregar. */
+const CHAVE_SORTEADOS = "confra2026:sorteados";
+type Guardado = { id: string; premio: string | null };
+
+function lerGuardados(): Guardado[] {
+  try {
+    const dados: unknown = JSON.parse(localStorage.getItem(CHAVE_SORTEADOS) ?? "[]");
+    return Array.isArray(dados)
+      ? dados.filter((d): d is Guardado => typeof (d as Guardado | null)?.id === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 /** Quantidades prontas para sortear de uma vez; outro valor é digitado. */
 const QUANTIDADES = [1, 3, 4, 5, 10];
@@ -57,6 +73,58 @@ export function Sorteio({
   const [setoresMarcados, setSetoresMarcados] = useState<string[]>([]);
   const [semRepetir, setSemRepetir] = useState(true);
   const [ganhadores, setGanhadores] = useState<Inscricao[]>([]);
+  /** Prêmio escolhido na lista de prêmios; nulo no sorteio livre. */
+  const [premio, setPremio] = useState<Premio | null>(null);
+  /** Prêmio de cada sorteado (pelo id da inscrição). */
+  const [premioDe, setPremioDe] = useState<Record<string, string>>({});
+  const restaurado = useRef(false);
+
+  // Recupera os sorteados guardados neste navegador assim que a lista chega.
+  useEffect(() => {
+    if (restaurado.current || principal.length + reserva.length === 0) return;
+    restaurado.current = true;
+    const guardados = lerGuardados();
+    if (guardados.length === 0) return;
+    const porId = new Map([...principal, ...reserva].map((i) => [i.id, i]));
+    const pessoas: Inscricao[] = [];
+    const nomes: Record<string, string> = {};
+    for (const g of guardados) {
+      const pessoa = porId.get(g.id);
+      if (!pessoa) continue;
+      pessoas.push(pessoa);
+      if (g.premio) nomes[g.id] = g.premio;
+    }
+    setGanhadores(pessoas);
+    setPremioDe(nomes);
+  }, [principal, reserva]);
+
+  useEffect(() => {
+    if (!restaurado.current) return;
+    try {
+      localStorage.setItem(
+        CHAVE_SORTEADOS,
+        JSON.stringify(ganhadores.map((g) => ({ id: g.id, premio: premioDe[g.id] ?? null }))),
+      );
+    } catch {
+      // Sem espaço ou navegação privada: o sorteio segue, só não fica guardado
+    }
+  }, [ganhadores, premioDe]);
+
+  function escolherPremio(p: Premio | null) {
+    setPremio(p);
+    setSorteados([]);
+    if (!p) return;
+    setPublico("principal");
+    setEmpresas(p.empresas);
+    setSetoresMarcados(p.setores);
+    setSexo(p.sexo);
+    setSemRepetir(true);
+    setQuantidade(Math.max(1, p.quantidade - jaSairam(p)));
+    setOutraQuantidade("");
+  }
+
+  /** Quantos já foram sorteados para este prêmio. */
+  const jaSairam = (p: Premio) => ganhadores.filter((g) => premioDe[g.id] === p.nome).length;
   /** Quem saiu na última rodada (um ou vários, conforme a quantidade). */
   const [sorteados, setSorteados] = useState<Inscricao[]>([]);
   const [quantidade, setQuantidade] = useState(1);
@@ -141,6 +209,12 @@ export function Sorteio({
       setSorteados(escolhidos);
       // A lista mostra o mais recente em cima
       setGanhadores((atual) => [...[...escolhidos].reverse(), ...atual]);
+      if (premio) {
+        setPremioDe((atual) => ({
+          ...atual,
+          ...Object.fromEntries(escolhidos.map((e) => [e.id, premio.nome])),
+        }));
+      }
     };
     const semAnimacao =
       typeof window.matchMedia === "function" &&
@@ -233,7 +307,9 @@ export function Sorteio({
         ? "Sorteados"
         : sorteados.length === 1
           ? "Sorteado"
-          : "Pronto para sortear";
+          : premio
+            ? `Sorteio: ${premio.nome}`
+            : "Pronto para sortear";
   const rotuloBotao =
     quantidade > 1
       ? `Sortear ${quantos > 0 ? quantos : quantidade}`
@@ -249,6 +325,43 @@ export function Sorteio({
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-5">
+        {/* Prêmios já preparados */}
+        <section className={`${cartao} p-4`}>
+          <p className="text-sm font-semibold text-foreground">Prêmios</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Clique no prêmio para deixar o sorteio pronto: quem concorre e quantos saem.
+          </p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {premios.map((p) => {
+              const ativo = premio?.nome === p.nome;
+              const sairam = jaSairam(p);
+              return (
+                <button
+                  key={p.nome}
+                  type="button"
+                  aria-pressed={ativo}
+                  onClick={() => escolherPremio(ativo ? null : p)}
+                  className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                    ativo
+                      ? "border-transparent bg-gold text-navy-deep"
+                      : "border-border text-foreground hover:bg-accent"
+                  }`}
+                >
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="text-sm font-semibold">
+                      {p.quantidade} × {p.nome}
+                    </span>
+                    <span className="shrink-0 text-xs tabular-nums opacity-80">
+                      {sairam >= p.quantidade ? "sorteado" : `${sairam} de ${p.quantidade}`}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block text-xs opacity-80">{p.quemRecebe}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* Quem participa */}
         <section className={`${cartao} p-4`}>
           <p className="text-sm font-semibold text-foreground">Quem participa</p>
@@ -459,7 +572,7 @@ export function Sorteio({
           <div>
             <h2 className="text-sm font-semibold text-foreground">Sorteados</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Some ao sair ou recarregar a página.
+              Ficam guardados neste navegador até limpar.
             </p>
           </div>
           {ganhadores.length > 0 && (
@@ -468,6 +581,7 @@ export function Sorteio({
               onClick={() => {
                 if (!window.confirm("Limpar a lista de sorteados?")) return;
                 setGanhadores([]);
+                setPremioDe({});
                 setSorteados([]);
               }}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
@@ -490,11 +604,16 @@ export function Sorteio({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-foreground">{g.nome_completo}</p>
-                  <p className="truncate text-xs text-muted-foreground">{detalhe(g)}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {[premioDe[g.id], detalhe(g)].filter(Boolean).join(" · ")}
+                  </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setGanhadores((atual) => atual.filter((_, i) => i !== n))}
+                  onClick={() => {
+                    setGanhadores((atual) => atual.filter((_, i) => i !== n));
+                    setPremioDe(({ [g.id]: _tirado, ...resto }) => resto);
+                  }}
                   aria-label={`Tirar ${g.nome_completo} dos sorteados`}
                   title="Tirar da lista (volta a participar)"
                   className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
@@ -521,7 +640,7 @@ export function Sorteio({
                 Confraternização 2026
               </p>
               <p className="mt-1 font-display text-[clamp(1.5rem,3.2vw,3.5rem)] leading-none">
-                Sorteio
+                {premio ? `Sorteio · ${premio.nome}` : "Sorteio"}
               </p>
             </div>
             <button
