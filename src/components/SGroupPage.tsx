@@ -35,6 +35,7 @@ const EMPRESAS = {
       "Gerente",
       "Diretor",
       "Parceiros",
+      "Convidados",
     ],
   },
 };
@@ -176,7 +177,9 @@ export function SGroupPage({ empresa = "sgroup" }: { empresa?: EmpresaDoLink }) 
             />
             <p className="mt-5 text-base font-semibold uppercase">{nome.trim()}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              {cargo === "Parceiros" ? "Parceiros" : `${nomeEmpresa} · ${cargo}`}
+              {cargo === "Parceiros" || cargo === "Convidados"
+                ? cargo
+                : `${nomeEmpresa} · ${cargo}`}
             </p>
             {comAcompanhante && (
               <p className="mt-1 text-sm text-muted-foreground">
