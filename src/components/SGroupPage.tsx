@@ -10,7 +10,7 @@ import sgroupWebp from "@/assets/logos/sgroup.webp";
  * Inscrição própria da SGroup (link #/sgroup): só o formulário, sem vídeo.
  * A regra do acompanhante também é conferida no banco (sgroup_inscrever).
  */
-const CARGOS = ["Consultor", "Coordenador", "Gerente", "Diretor"] as const;
+const CARGOS = ["Administrativo", "Consultor", "Coordenador", "Gerente", "Diretor"] as const;
 type Cargo = (typeof CARGOS)[number];
 
 /** Só estes cargos podem levar acompanhante. */
