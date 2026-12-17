@@ -21,6 +21,7 @@ export type AcoesInscricao = {
   ocupado: string | null;
   transferirEmpresa: (i: Inscricao, grupo: Grupo) => void;
   mudarSetor: (i: Inscricao, setor: string | null) => void;
+  mudarSexo: (i: Inscricao, sexo: "F" | "M" | null) => void;
   moverReserva: (i: Inscricao) => void;
 };
 
@@ -93,6 +94,7 @@ export function ListaInscricoes({
         "Setor",
         "Cargo",
         "Acompanhante",
+        "Sexo",
         "Lista",
         "Convite por e-mail",
         "Data da inscrição",
@@ -106,6 +108,7 @@ export function ListaInscricoes({
         i.setor ?? "",
         i.cargo ?? "",
         i.acompanhante ?? "",
+        i.sexo === "F" ? "Feminino" : i.sexo === "M" ? "Masculino" : "",
         ehReserva(i) ? "Cadastro reserva" : "Lista principal",
         i.convite_enviado ? "Enviado" : "Na fila",
         new Date(i.created_at).toLocaleString("pt-BR"),
@@ -153,6 +156,21 @@ export function ListaInscricoes({
           {s}
         </option>
       ))}
+    </select>
+  );
+
+  const seletorSexo = (i: Inscricao) => (
+    <select
+      value={i.sexo ?? ""}
+      disabled={acoes.ocupado === i.id}
+      onChange={(e) => acoes.mudarSexo(i, (e.target.value || null) as "F" | "M" | null)}
+      aria-label={`Sexo de ${i.nome_completo}`}
+      title="Feminino ou masculino (usado no sorteio)"
+      className={`${seletor} -ml-1.5 w-full ${i.sexo ? "" : "text-amber-700"}`}
+    >
+      <option value="">Sexo: definir</option>
+      <option value="F">Feminino</option>
+      <option value="M">Masculino</option>
     </select>
   );
 
@@ -301,6 +319,7 @@ export function ListaInscricoes({
                   <th className="px-4 py-2.5 font-semibold">Convidado</th>
                   <th className="px-4 py-2.5 font-semibold">Empresa</th>
                   <th className="px-4 py-2.5 font-semibold">Setor</th>
+                  <th className="px-4 py-2.5 font-semibold">Sexo</th>
                   <th className="px-4 py-2.5 font-semibold">Telefone</th>
                   <th className="px-4 py-2.5 font-semibold">Convite</th>
                   <th className="px-4 py-2.5 font-semibold">Inscrição</th>
@@ -324,6 +343,7 @@ export function ListaInscricoes({
                     </td>
                     <td className="px-4 py-2.5">{seletorEmpresa(i)}</td>
                     <td className="px-4 py-2.5">{seletorSetor(i)}</td>
+                    <td className="px-4 py-2.5">{seletorSexo(i)}</td>
                     <td className="whitespace-nowrap px-4 py-2.5">{telefone(i)}</td>
                     <td className="px-4 py-2.5">
                       <Convite i={i} />
@@ -359,6 +379,7 @@ export function ListaInscricoes({
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <div className="rounded-lg border border-border px-2">{seletorEmpresa(i)}</div>
                   <div className="rounded-lg border border-border px-2">{seletorSetor(i)}</div>
+                  <div className="rounded-lg border border-border px-2">{seletorSexo(i)}</div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
                   {telefone(i)}

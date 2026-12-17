@@ -11,6 +11,12 @@ import {
 } from "@/components/admin/comum";
 
 type Publico = "principal" | "reserva" | "todos";
+type Sexo = "todos" | "F" | "M";
+const NOME_SEXO: Record<Sexo, string> = {
+  todos: "Feminino e masculino",
+  F: "Feminino",
+  M: "Masculino",
+};
 
 /** Quantidades prontas para sortear de uma vez; outro valor é digitado. */
 const QUANTIDADES = [1, 3, 4, 5, 10];
@@ -44,7 +50,9 @@ export function Sorteio({
   setores: string[];
 }) {
   const [publico, setPublico] = useState<Publico>("principal");
-  const [empresa, setEmpresa] = useState<"todas" | Grupo>("todas");
+  /** Empresas marcadas; nenhuma marcada vale como todas. */
+  const [empresas, setEmpresas] = useState<Grupo[]>([]);
+  const [sexo, setSexo] = useState<Sexo>("todos");
   const [setor, setSetor] = useState("todos");
   const [semRepetir, setSemRepetir] = useState(true);
   const [ganhadores, setGanhadores] = useState<Inscricao[]>([]);
@@ -85,28 +93,38 @@ export function Sorteio({
     () => GRUPOS.filter((g) => base.some((i) => i.grupo === g)),
     [base],
   );
-  const empresaAtiva =
-    empresa !== "todas" && empresasDisponiveis.includes(empresa) ? empresa : "todas";
+  const empresasAtivas = empresas.filter((g) => empresasDisponiveis.includes(g));
+  const naEmpresa = (i: Inscricao) =>
+    empresasAtivas.length === 0 || empresasAtivas.includes(i.grupo);
+  const alternarEmpresa = (g: Grupo) =>
+    setEmpresas((atual) => (atual.includes(g) ? atual.filter((x) => x !== g) : [...atual, g]));
 
   const setoresDisponiveis = useMemo(() => {
-    const comGente = new Set(
-      base.filter((i) => empresaAtiva === "todas" || i.grupo === empresaAtiva).map(setorDe),
-    );
+    const comGente = new Set(base.filter(naEmpresa).map(setorDe));
     return [...setores, SEM_SETOR].filter((s) => comGente.has(s));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, empresaAtiva, setores]);
+  }, [base, empresas, setores]);
   const setorAtivo = setor !== "todos" && setoresDisponiveis.includes(setor) ? setor : "todos";
 
   const participantes = useMemo(() => {
     const jaSorteados = new Set(ganhadores.map((g) => g.id));
     return base.filter((i) => {
-      if (empresaAtiva !== "todas" && i.grupo !== empresaAtiva) return false;
+      if (!naEmpresa(i)) return false;
       if (setorAtivo !== "todos" && setorDe(i) !== setorAtivo) return false;
+      if (sexo !== "todos" && i.sexo !== sexo) return false;
       if (semRepetir && jaSorteados.has(i.id)) return false;
       return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, empresaAtiva, setorAtivo, semRepetir, ganhadores, setores]);
+  }, [base, empresas, setorAtivo, sexo, semRepetir, ganhadores, setores]);
+
+  /** Com filtro de sexo, quem está sem sexo definido fica de fora: avisa quantos. */
+  const semSexo =
+    sexo === "todos"
+      ? 0
+      : base.filter(
+          (i) => naEmpresa(i) && (setorAtivo === "todos" || setorDe(i) === setorAtivo) && !i.sexo,
+        ).length;
 
   /** Quantos saem de fato: nunca mais do que há participando. */
   const quantos = Math.min(quantidade, participantes.length);
@@ -191,8 +209,11 @@ export function Sorteio({
       : publico === "reserva"
         ? "Cadastro reserva"
         : "Lista principal + reserva",
-    empresaAtiva === "todas" ? "Todas as empresas" : NOME_GRUPO[empresaAtiva],
+    empresasAtivas.length === 0
+      ? "Todas as empresas"
+      : empresasAtivas.map((g) => NOME_GRUPO[g]).join(" + "),
     setorAtivo === "todos" ? null : setorAtivo,
+    sexo === "todos" ? null : NOME_SEXO[sexo],
   ]
     .filter(Boolean)
     .join(" · ");
@@ -240,17 +261,14 @@ export function Sorteio({
               <option value="todos">Lista principal + reserva</option>
             </select>
             <select
-              value={empresaAtiva}
-              onChange={(e) => setEmpresa(e.target.value as "todas" | Grupo)}
-              aria-label="Empresa que participa"
+              value={sexo}
+              onChange={(e) => setSexo(e.target.value as Sexo)}
+              aria-label="Feminino ou masculino"
               className={entrada}
             >
-              <option value="todas">Todas as empresas</option>
-              {empresasDisponiveis.map((g) => (
-                <option key={g} value={g}>
-                  {NOME_GRUPO[g]}
-                </option>
-              ))}
+              <option value="todos">Feminino e masculino</option>
+              <option value="F">Só feminino</option>
+              <option value="M">Só masculino</option>
             </select>
             <select
               value={setorAtivo}
@@ -266,7 +284,38 @@ export function Sorteio({
               ))}
             </select>
           </div>
-          <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-foreground">
+          <p className="mt-4 text-sm font-semibold text-foreground">Empresas</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Marque uma ou mais para sortear juntas. Sem nenhuma marcada, participam todas.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {empresasDisponiveis.map((g) => {
+              const ativa = empresasAtivas.includes(g);
+              return (
+                <button
+                  key={g}
+                  type="button"
+                  aria-pressed={ativa}
+                  onClick={() => alternarEmpresa(g)}
+                  className={`inline-flex h-10 items-center justify-center rounded-lg border px-3 text-sm font-medium transition-colors ${
+                    ativa
+                      ? "border-transparent bg-gold text-navy-deep"
+                      : "border-border text-foreground hover:bg-accent"
+                  }`}
+                >
+                  {NOME_GRUPO[g]}
+                </button>
+              );
+            })}
+          </div>
+          {semSexo > 0 && (
+            <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              {semSexo} {semSexo === 1 ? "pessoa está" : "pessoas estão"} sem sexo definido e
+              {semSexo === 1 ? " fica" : " ficam"} de fora deste sorteio. Defina na lista de
+              inscrições.
+            </p>
+          )}
+          <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm text-foreground">
             <input
               type="checkbox"
               checked={semRepetir}

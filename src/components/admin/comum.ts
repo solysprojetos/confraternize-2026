@@ -19,6 +19,8 @@ export type Inscricao = {
   cadastro_reserva?: boolean | null;
   /** Nome do acompanhante (inscrição da SGroup). */
   acompanhante?: string | null;
+  /** Feminino ou masculino, para o filtro do sorteio; vazio quando não definido. */
+  sexo?: "F" | "M" | null;
 };
 
 export type Grupo = Inscricao["grupo"];
