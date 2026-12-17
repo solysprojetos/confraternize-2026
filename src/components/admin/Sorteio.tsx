@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Maximize2, PartyPopper, RotateCcw, Trash2, X } from "lucide-react";
 import {
+  botaoPrimario,
   cartao,
+  db,
   entrada,
   GRUPOS,
   NOME_GRUPO,
@@ -9,7 +11,6 @@ import {
   type Grupo,
   type Inscricao,
 } from "@/components/admin/comum";
-import { premios, type Premio } from "@/config/premios";
 
 type Publico = "principal" | "reserva" | "todos";
 type Sexo = "todos" | "F" | "M";
@@ -21,6 +22,18 @@ const NOME_SEXO: Record<Sexo, string> = {
 
 /** Onde os sorteados ficam guardados neste navegador, para não sumirem ao recarregar. */
 const CHAVE_SORTEADOS = "confra2026:sorteados";
+/** Prêmio cadastrado pelo admin: nome, quantidade e a regra de quem concorre. */
+type Premio = {
+  id: string;
+  nome: string;
+  quantidade: number;
+  /** Lista vazia quer dizer todas as empresas. */
+  empresas: Grupo[];
+  /** Lista vazia quer dizer todos os setores. */
+  setores: string[];
+  sexo: Sexo;
+};
+
 type Guardado = { id: string; premio: string | null };
 
 function lerGuardados(): Guardado[] {
@@ -77,6 +90,76 @@ export function Sorteio({
   const [premio, setPremio] = useState<Premio | null>(null);
   /** Prêmio de cada sorteado (pelo id da inscrição). */
   const [premioDe, setPremioDe] = useState<Record<string, string>>({});
+  const [premios, setPremios] = useState<Premio[]>([]);
+  const [novoNome, setNovoNome] = useState("");
+  const [novaQuantidade, setNovaQuantidade] = useState("1");
+  const [avisoPremio, setAvisoPremio] = useState("");
+  const [salvandoPremio, setSalvandoPremio] = useState(false);
+
+  useEffect(() => {
+    void db
+      .from("sorteio_premios")
+      .select("id, nome, quantidade, empresas, setores, sexo")
+      .order("created_at", { ascending: true })
+      .then(({ data, error }) => {
+        if (error) setAvisoPremio("Não foi possível carregar os prêmios.");
+        else setPremios((data ?? []) as Premio[]);
+      });
+  }, []);
+
+  /** Guarda um prêmio novo com a regra que está marcada nos filtros agora. */
+  async function salvarPremio(e: React.FormEvent) {
+    e.preventDefault();
+    const nome = novoNome.trim();
+    const n = Math.floor(Number(novaQuantidade));
+    if (nome.length < 2) {
+      setAvisoPremio("Escreva o nome do prêmio.");
+      return;
+    }
+    if (!Number.isFinite(n) || n < 1 || n > QUANTIDADE_MAXIMA) {
+      setAvisoPremio("Informe quantos prêmios são.");
+      return;
+    }
+    setAvisoPremio("");
+    setSalvandoPremio(true);
+    const { data, error } = await db
+      .from("sorteio_premios")
+      .insert({ nome, quantidade: n, empresas: empresasAtivas, setores: setoresAtivos, sexo })
+      .select("id, nome, quantidade, empresas, setores, sexo")
+      .single();
+    setSalvandoPremio(false);
+    if (error || !data) {
+      setAvisoPremio("Não foi possível salvar o prêmio.");
+      return;
+    }
+    setPremios((atual) => [...atual, data as Premio]);
+    setNovoNome("");
+    setNovaQuantidade("1");
+    escolherPremio(data as Premio);
+  }
+
+  async function apagarPremio(p: Premio) {
+    if (!window.confirm(`Apagar o prêmio "${p.nome}"? Os sorteados continuam na lista.`)) return;
+    const { error } = await db.from("sorteio_premios").delete().eq("id", p.id);
+    if (error) {
+      setAvisoPremio("Não foi possível apagar o prêmio.");
+      return;
+    }
+    setPremios((atual) => atual.filter((x) => x.id !== p.id));
+    if (premio?.id === p.id) setPremio(null);
+  }
+
+  /** A regra do prêmio por extenso, para o botão. */
+  const regraDe = (p: Premio) =>
+    [
+      p.empresas.length === 0
+        ? "Todas as empresas"
+        : p.empresas.map((g) => NOME_GRUPO[g]).join(" + "),
+      p.setores.length === 0 ? "todos os setores" : p.setores.join(" + "),
+      p.sexo === "todos" ? null : NOME_SEXO[p.sexo].toLowerCase(),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   const restaurado = useRef(false);
 
   // Recupera os sorteados guardados neste navegador assim que a lista chega.
@@ -119,8 +202,9 @@ export function Sorteio({
     setSetoresMarcados(p.setores);
     setSexo(p.sexo);
     setSemRepetir(true);
-    setQuantidade(Math.max(1, p.quantidade - jaSairam(p)));
-    setOutraQuantidade("");
+    const faltam = Math.max(1, p.quantidade - jaSairam(p));
+    setQuantidade(faltam);
+    setOutraQuantidade(QUANTIDADES.includes(faltam) ? "" : String(faltam));
   }
 
   /** Quantos já foram sorteados para este prêmio. */
@@ -331,35 +415,88 @@ export function Sorteio({
           <p className="mt-0.5 text-xs text-muted-foreground">
             Clique no prêmio para deixar o sorteio pronto: quem concorre e quantos saem.
           </p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {premios.map((p) => {
-              const ativo = premio?.nome === p.nome;
-              const sairam = jaSairam(p);
-              return (
-                <button
-                  key={p.nome}
-                  type="button"
-                  aria-pressed={ativo}
-                  onClick={() => escolherPremio(ativo ? null : p)}
-                  className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${
-                    ativo
-                      ? "border-transparent bg-gold text-navy-deep"
-                      : "border-border text-foreground hover:bg-accent"
-                  }`}
-                >
-                  <span className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm font-semibold">
-                      {p.quantidade} × {p.nome}
-                    </span>
-                    <span className="shrink-0 text-xs tabular-nums opacity-80">
-                      {sairam >= p.quantidade ? "sorteado" : `${sairam} de ${p.quantidade}`}
-                    </span>
-                  </span>
-                  <span className="mt-0.5 block text-xs opacity-80">{p.quemRecebe}</span>
-                </button>
-              );
-            })}
-          </div>
+          {premios.length > 0 && (
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {premios.map((p) => {
+                const ativo = premio?.id === p.id;
+                const sairam = jaSairam(p);
+                return (
+                  <div
+                    key={p.id}
+                    className={`flex items-stretch rounded-lg border transition-colors ${
+                      ativo ? "border-transparent bg-gold text-navy-deep" : "border-border"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={ativo}
+                      onClick={() => escolherPremio(ativo ? null : p)}
+                      className={`min-w-0 flex-1 rounded-l-lg px-3 py-2.5 text-left ${
+                        ativo ? "" : "text-foreground hover:bg-accent"
+                      }`}
+                    >
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="text-sm font-semibold">
+                          {p.quantidade} × {p.nome}
+                        </span>
+                        <span className="shrink-0 text-xs tabular-nums opacity-80">
+                          {sairam >= p.quantidade ? "sorteado" : `${sairam} de ${p.quantidade}`}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 block text-xs opacity-80">{regraDe(p)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void apagarPremio(p)}
+                      aria-label={`Apagar o prêmio ${p.nome}`}
+                      title="Apagar prêmio"
+                      className="inline-flex w-9 shrink-0 items-center justify-center rounded-r-lg opacity-60 transition-opacity hover:opacity-100"
+                    >
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <form onSubmit={salvarPremio} className="mt-4 border-t border-border pt-4">
+            <p className="text-sm font-semibold text-foreground">Novo prêmio</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Marque abaixo quem concorre (empresas, setores, feminino ou masculino), escreva o nome
+              e a quantidade e salve. A regra de agora é:{" "}
+              <span className="font-medium text-foreground">{quemParticipa}</span>.
+            </p>
+            <div className="mt-2 grid grid-cols-[minmax(0,1fr)_5rem_auto] items-center gap-2">
+              <input
+                value={novoNome}
+                onChange={(e) => setNovoNome(e.target.value)}
+                placeholder="Nome do prêmio"
+                aria-label="Nome do prêmio"
+                maxLength={80}
+                className={entrada}
+              />
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={QUANTIDADE_MAXIMA}
+                value={novaQuantidade}
+                onChange={(e) => setNovaQuantidade(e.target.value)}
+                aria-label="Quantidade do prêmio"
+                title="Quantidade"
+                className={entrada}
+              />
+              <button type="submit" disabled={salvandoPremio} className={botaoPrimario}>
+                {salvandoPremio ? "Salvando…" : "Salvar prêmio"}
+              </button>
+            </div>
+            {avisoPremio && (
+              <p role="alert" className="mt-2 text-sm text-destructive">
+                {avisoPremio}
+              </p>
+            )}
+          </form>
         </section>
 
         {/* Quem participa */}
