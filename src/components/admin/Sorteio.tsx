@@ -283,7 +283,7 @@ export function Sorteio({
 
   const setorDe = (i: Inscricao) => (i.setor && setores.includes(i.setor) ? i.setor : SEM_SETOR);
 
-  const base = useMemo(
+  const daLista = useMemo(
     () =>
       publico === "principal"
         ? principal
@@ -292,6 +292,9 @@ export function Sorteio({
           : [...principal, ...reserva],
     [principal, reserva, publico],
   );
+  /** Quem o admin tirou do sorteio não concorre a nada (segue no check-in). */
+  const base = useMemo(() => daLista.filter((i) => !i.fora_do_sorteio), [daLista]);
+  const foraDoSorteio = daLista.length - base.length;
 
   // Os filtros só oferecem o que existe: empresas com gente na lista escolhida
   // e, dentro da empresa, os setores que têm alguém.
@@ -744,6 +747,17 @@ export function Sorteio({
               );
             })}
           </div>
+          {foraDoSorteio > 0 && (
+            <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+              {foraDoSorteio} {foraDoSorteio === 1 ? "pessoa está" : "pessoas estão"} fora do
+              sorteio e não {foraDoSorteio === 1 ? "concorre" : "concorrem"} (
+              {daLista
+                .filter((i) => i.fora_do_sorteio)
+                .map((i) => i.nome_completo)
+                .join(", ")}
+              ). Para mudar, use o botão "No sorteio" na lista de inscrições.
+            </p>
+          )}
           {semSexo > 0 && (
             <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
               {semSexo} {semSexo === 1 ? "pessoa está" : "pessoas estão"} sem sexo definido e

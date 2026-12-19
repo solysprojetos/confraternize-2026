@@ -213,6 +213,16 @@ export function AdminPage() {
         "Não foi possível mudar o sexo de",
       );
     },
+    mudarSorteio(i: Inscricao) {
+      const fora = !i.fora_do_sorteio;
+      void executar(
+        i,
+        "admin_definir_fora_do_sorteio",
+        { p_fora: fora },
+        { fora_do_sorteio: fora },
+        "Não foi possível mudar o sorteio de",
+      );
+    },
     moverReserva(i: Inscricao) {
       const paraReserva = !ehReserva(i);
       const destino = paraReserva ? "o cadastro reserva" : "a lista principal";
