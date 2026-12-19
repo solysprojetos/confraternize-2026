@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeftRight, Download, Search } from "lucide-react";
+import { ArrowLeftRight, Download, PartyPopper, Search } from "lucide-react";
 import {
   botaoPrimario,
   cartao,
@@ -22,6 +22,7 @@ export type AcoesInscricao = {
   transferirEmpresa: (i: Inscricao, grupo: Grupo) => void;
   mudarSetor: (i: Inscricao, setor: string | null) => void;
   mudarSexo: (i: Inscricao, sexo: "F" | "M" | null) => void;
+  mudarSorteio: (i: Inscricao) => void;
   moverReserva: (i: Inscricao) => void;
 };
 
@@ -189,6 +190,29 @@ export function ListaInscricoes({
     </button>
   );
 
+  /** Tira a pessoa do sorteio (ou devolve); ela continua na lista e no check-in. */
+  const botaoSorteio = (i: Inscricao) => (
+    <button
+      type="button"
+      onClick={() => acoes.mudarSorteio(i)}
+      disabled={acoes.ocupado === i.id}
+      aria-pressed={Boolean(i.fora_do_sorteio)}
+      title={
+        i.fora_do_sorteio
+          ? "Está fora do sorteio (continua no check-in). Clique para voltar a concorrer."
+          : "Tirar do sorteio, sem tirar da lista nem do check-in"
+      }
+      className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+        i.fora_do_sorteio
+          ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+          : "border-border bg-card text-foreground hover:bg-accent"
+      }`}
+    >
+      <PartyPopper className="size-3.5" aria-hidden="true" />
+      {i.fora_do_sorteio ? "Fora do sorteio" : "No sorteio"}
+    </button>
+  );
+
   const telefone = (i: Inscricao) => {
     const whats = linkWhatsApp(i.telefone);
     return whats ? (
@@ -351,7 +375,12 @@ export function ListaInscricoes({
                     <td className="whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-muted-foreground">
                       {dataCurta(i.created_at)}
                     </td>
-                    <td className="px-4 py-2.5 text-right">{botaoMover(i)}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        {botaoSorteio(i)}
+                        {botaoMover(i)}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -389,7 +418,10 @@ export function ListaInscricoes({
                   <span className="text-xs tabular-nums text-muted-foreground">
                     {dataCurta(i.created_at)}
                   </span>
-                  {botaoMover(i)}
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    {botaoSorteio(i)}
+                    {botaoMover(i)}
+                  </div>
                 </div>
               </li>
             ))}

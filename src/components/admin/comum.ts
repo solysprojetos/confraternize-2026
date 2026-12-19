@@ -21,6 +21,8 @@ export type Inscricao = {
   acompanhante?: string | null;
   /** Feminino ou masculino, para o filtro do sorteio; vazio quando não definido. */
   sexo?: "F" | "M" | null;
+  /** Não concorre no sorteio, mas segue na lista e no check-in. */
+  fora_do_sorteio?: boolean | null;
 };
 
 export type Grupo = Inscricao["grupo"];

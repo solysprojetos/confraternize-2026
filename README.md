@@ -14,6 +14,7 @@ nenhuma dependência externa de edição.
 | Inscrição da Solys e parceiros, sem vídeo           | https://confragrupos.online/#/solys                         |
 | Área restrita (lista de inscritos, requer login) | https://confragrupos.online/#/admin                         |
 | Recepção do evento (validar entrada, requer login) | https://confragrupos.online/#/recepcao                      |
+| Painel espelho do sorteio (janela do telão)         | https://confragrupos.online/#/telao — abre pelo botão na aba Sorteio |
 | Espelho na Vercel                                | mesmo conteúdo, atualizado a cada push no `main`            |
 | Deploys                                          | https://github.com/solysprojetos/confraternize-2026/actions |
 | Banco de dados (Supabase, projeto próprio)       | https://supabase.com/dashboard/project/qozuvdhqhpzpreusvkkr |
