@@ -10,17 +10,13 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as RecepcaoRouteImport } from './routes/recepcao'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as RecepcaoRouteImport } from './routes/recepcao'
+import { Route as TelaoRouteImport } from './routes/telao'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RecepcaoRoute = RecepcaoRouteImport.update({
-  id: '/recepcao',
-  path: '/recepcao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -28,35 +24,49 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RecepcaoRoute = RecepcaoRouteImport.update({
+  id: '/recepcao',
+  path: '/recepcao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TelaoRoute = TelaoRouteImport.update({
+  id: '/telao',
+  path: '/telao',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/recepcao': typeof RecepcaoRoute
+  '/telao': typeof TelaoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/recepcao': typeof RecepcaoRoute
+  '/telao': typeof TelaoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/recepcao': typeof RecepcaoRoute
+  '/telao': typeof TelaoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/recepcao'
+  fullPaths: '/' | '/admin' | '/recepcao' | '/telao'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/recepcao'
-  id: '__root__' | '/' | '/admin' | '/recepcao'
+  to: '/' | '/admin' | '/recepcao' | '/telao'
+  id: '__root__' | '/' | '/admin' | '/recepcao' | '/telao'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   RecepcaoRoute: typeof RecepcaoRoute
+  TelaoRoute: typeof TelaoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +92,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecepcaoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/telao': {
+      id: '/telao'
+      path: '/telao'
+      fullPath: '/telao'
+      preLoaderRoute: typeof TelaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   RecepcaoRoute: RecepcaoRoute,
+  TelaoRoute: TelaoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

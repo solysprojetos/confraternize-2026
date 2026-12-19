@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Maximize2, PartyPopper, RotateCcw, Trash2, X } from "lucide-react";
+import { Maximize2, MonitorUp, PartyPopper, RotateCcw, Trash2, X } from "lucide-react";
 import {
   botaoPrimario,
   cartao,
@@ -11,6 +11,13 @@ import {
   type Grupo,
   type Inscricao,
 } from "@/components/admin/comum";
+import {
+  CANAL_ESPELHO,
+  enderecoDoEspelho,
+  PalcoSorteio,
+  type EstadoEspelho,
+  type MensagemEspelho,
+} from "@/components/admin/EspelhoSorteio";
 
 type Publico = "principal" | "reserva" | "todos";
 type Sexo = "todos" | "F" | "M";
@@ -446,6 +453,65 @@ export function Sorteio({
           : premio
             ? `Sorteio: ${premio.nome}`
             : "Pronto para sortear";
+  const tituloTelao = premio ? `Sorteio · ${premio.nome}` : "Sorteio";
+  const noPalco = sorteados.map((s) => ({ id: s.id, nome: s.nome_completo, detalhe: detalhe(s) }));
+
+  // Painel espelho: a outra janela (no telão) recebe o palco a cada mudança
+  // e, quando abre ou recarrega, pede o estado de agora.
+  const estadoEspelho: EstadoEspelho = {
+    titulo: tituloTelao,
+    rotulo: rotuloPalco,
+    girando,
+    sorteados: noPalco,
+  };
+  const textoEspelho = JSON.stringify(estadoEspelho);
+  const ultimoEspelho = useRef(estadoEspelho);
+  ultimoEspelho.current = estadoEspelho;
+  const canalEspelho = useRef<BroadcastChannel | null>(null);
+  const [avisoEspelho, setAvisoEspelho] = useState("");
+
+  useEffect(() => {
+    if (typeof BroadcastChannel !== "function") return;
+    const canal = new BroadcastChannel(CANAL_ESPELHO);
+    canalEspelho.current = canal;
+    canal.onmessage = (e: MessageEvent<MensagemEspelho>) => {
+      if (e.data?.tipo === "pedir") {
+        canal.postMessage({
+          tipo: "estado",
+          estado: ultimoEspelho.current,
+        } satisfies MensagemEspelho);
+      }
+    };
+    return () => {
+      canalEspelho.current = null;
+      canal.close();
+    };
+  }, []);
+
+  useEffect(() => {
+    canalEspelho.current?.postMessage({
+      tipo: "estado",
+      estado: JSON.parse(textoEspelho) as EstadoEspelho,
+    } satisfies MensagemEspelho);
+  }, [textoEspelho]);
+
+  function abrirEspelho() {
+    if (typeof BroadcastChannel !== "function") {
+      setAvisoEspelho("Este navegador não abre o painel espelho. Use o Chrome ou o Edge.");
+      return;
+    }
+    const janela = window.open(
+      enderecoDoEspelho(),
+      "confra2026-sorteio-espelho",
+      "popup,width=1280,height=720",
+    );
+    setAvisoEspelho(
+      janela
+        ? "Painel espelho aberto: arraste a janela para o telão e clique em Tela cheia."
+        : "O navegador bloqueou a janela. Libere os pop-ups deste site e tente de novo.",
+    );
+  }
+
   const rotuloBotao =
     quantidade > 1
       ? `Sortear ${quantos > 0 ? quantos : quantidade}`
@@ -759,8 +825,20 @@ export function Sorteio({
             className="mt-5 inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-white/20 px-3.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-white/10"
           >
             <Maximize2 className="size-4" aria-hidden="true" />
-            Abrir no telão
+            Tela cheia aqui
           </button>
+          <button
+            type="button"
+            onClick={abrirEspelho}
+            className="ml-2 mt-5 inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-gold/60 px-3.5 text-sm font-medium text-gold transition-colors hover:bg-white/10"
+          >
+            <MonitorUp className="size-4" aria-hidden="true" />
+            Abrir painel espelho
+          </button>
+          <p className="mx-auto mt-3 max-w-md text-xs text-primary-foreground/50" role="status">
+            {avisoEspelho ||
+              "O painel espelho abre em outra janela, só com o nome sorteado, para pôr no telão enquanto você comanda daqui."}
+          </p>
         </section>
       </div>
 
@@ -838,7 +916,7 @@ export function Sorteio({
                 Confraternização 2026
               </p>
               <p className="mt-1 font-display text-[clamp(1.5rem,3.2vw,3.5rem)] leading-none">
-                {premio ? `Sorteio · ${premio.nome}` : "Sorteio"}
+                {tituloTelao}
               </p>
             </div>
             <button
@@ -852,60 +930,7 @@ export function Sorteio({
             </button>
           </header>
 
-          <main
-            className="flex flex-1 flex-col items-center justify-center px-[4vw] text-center"
-            aria-live="polite"
-          >
-            <p className="text-[clamp(0.875rem,1.6vw,1.75rem)] font-semibold uppercase tracking-[0.35em] text-gold">
-              {rotuloPalco}
-            </p>
-            <div className="mt-[3vh] flex min-h-[38vh] w-full flex-col items-center justify-center">
-              {girando !== null ? (
-                <p className="font-display text-[clamp(2.5rem,8.5vw,10rem)] uppercase leading-[1.02] text-primary-foreground/45 [overflow-wrap:anywhere]">
-                  {girando}
-                </p>
-              ) : sorteados.length === 1 && sorteados[0] ? (
-                <>
-                  <p className="font-display text-[clamp(2.75rem,9.5vw,11rem)] uppercase leading-[1.02] text-gold [overflow-wrap:anywhere]">
-                    {sorteados[0].nome_completo}
-                  </p>
-                  <p className="mt-[3vh] text-[clamp(1rem,2.4vw,2.5rem)] text-primary-foreground/75">
-                    {detalhe(sorteados[0])}
-                  </p>
-                </>
-              ) : sorteados.length > 1 ? (
-                <ol
-                  className={`grid max-h-[62vh] w-full gap-x-[4vw] overflow-y-auto text-left ${
-                    sorteados.length > 10
-                      ? "grid-cols-3 gap-y-[1.2vh] text-[clamp(1rem,2vw,2.25rem)]"
-                      : sorteados.length > 5
-                        ? "grid-cols-2 gap-y-[1.8vh] text-[clamp(1.25rem,3vw,3.5rem)]"
-                        : "max-w-[80vw] gap-y-[2.2vh] text-[clamp(1.5rem,4.4vw,5rem)]"
-                  }`}
-                >
-                  {sorteados.map((s, n) => (
-                    <li key={s.id} className="flex items-baseline gap-[0.6em]">
-                      <span className="w-[1.6em] shrink-0 text-right text-[0.55em] font-semibold tabular-nums text-primary-foreground/50">
-                        {n + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="font-display uppercase leading-[1.05] text-gold [overflow-wrap:anywhere]">
-                          {s.nome_completo}
-                        </p>
-                        <p className="mt-[0.2em] text-[0.4em] text-primary-foreground/75">
-                          {detalhe(s)}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="font-display text-[clamp(2rem,6vw,6.5rem)] leading-tight text-primary-foreground/30">
-                  Quem será?
-                </p>
-              )}
-            </div>
-          </main>
+          <PalcoSorteio rotulo={rotuloPalco} girando={girando} sorteados={noPalco} />
 
           <footer className="flex flex-col items-center gap-[1.5vh] px-[4vw] pb-[4vh]">
             <button
