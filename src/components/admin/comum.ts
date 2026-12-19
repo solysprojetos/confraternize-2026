@@ -23,6 +23,9 @@ export type Inscricao = {
   sexo?: "F" | "M" | null;
   /** Não concorre no sorteio, mas segue na lista e no check-in. */
   fora_do_sorteio?: boolean | null;
+  /** Hora do check-in na recepção; vazio para quem não chegou. */
+  checkin_em?: string | null;
+  checkin_por?: string | null;
 };
 
 export type Grupo = Inscricao["grupo"];
@@ -49,6 +52,9 @@ export const vaiComparecer = (i: Inscricao) => i.comparecera !== false;
 export const ehReserva = (i: Inscricao) => i.cadastro_reserva === true;
 /** Confirmados da lista principal (fora do cadastro reserva). */
 export const naListaPrincipal = (i: Inscricao) => vaiComparecer(i) && !ehReserva(i);
+
+/** Fez check-in na recepção: está na festa. */
+export const estaPresente = (i: Inscricao) => Boolean(i.checkin_em);
 
 /** Tira acentos e caixa para a busca achar "joao" em "João". */
 export const normalizar = (t: string) =>

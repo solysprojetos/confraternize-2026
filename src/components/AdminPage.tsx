@@ -131,6 +131,24 @@ export function AdminPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionEmail]);
 
+  // Os check-ins chegam pela recepção durante a festa: busca de novo a cada
+  // 30 s, sem mexer na tela, para as listas e o sorteio valerem só para quem
+  // já entrou.
+  useEffect(() => {
+    if (!sessionEmail) return;
+    const id = window.setInterval(async () => {
+      if (document.hidden) return;
+      const { data, error } = await supabase
+        .from("inscricoes")
+        .select("*")
+        .order("created_at", { ascending: true });
+      if (error || !data) return;
+      setInscricoes(data as Inscricao[]);
+      setAtualizadoEm(new Date());
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [sessionEmail]);
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoginError("");

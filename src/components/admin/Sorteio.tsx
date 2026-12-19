@@ -9,6 +9,7 @@ import {
   NOME_GRUPO,
   SEM_SETOR,
   type Grupo,
+  estaPresente,
   type Inscricao,
 } from "@/components/admin/comum";
 import {
@@ -292,9 +293,12 @@ export function Sorteio({
           : [...principal, ...reserva],
     [principal, reserva, publico],
   );
+  /** Só concorre quem fez check-in na recepção: quem não veio fica de fora. */
+  const presentes = useMemo(() => daLista.filter(estaPresente), [daLista]);
+  const ausentes = daLista.length - presentes.length;
   /** Quem o admin tirou do sorteio não concorre a nada (segue no check-in). */
-  const base = useMemo(() => daLista.filter((i) => !i.fora_do_sorteio), [daLista]);
-  const foraDoSorteio = daLista.length - base.length;
+  const base = useMemo(() => presentes.filter((i) => !i.fora_do_sorteio), [presentes]);
+  const foraDoSorteio = presentes.length - base.length;
 
   // Os filtros só oferecem o que existe: empresas com gente na lista escolhida
   // e, dentro da empresa, os setores que têm alguém.
@@ -747,11 +751,20 @@ export function Sorteio({
               );
             })}
           </div>
+          <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+            Só concorre quem fez check-in na recepção:{" "}
+            <strong className="font-semibold text-foreground">
+              {presentes.length} {presentes.length === 1 ? "presente" : "presentes"}
+            </strong>
+            {ausentes > 0 &&
+              ` · ${ausentes} ${ausentes === 1 ? "ausente fica" : "ausentes ficam"} de fora`}
+            .
+          </p>
           {foraDoSorteio > 0 && (
             <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
               {foraDoSorteio} {foraDoSorteio === 1 ? "pessoa está" : "pessoas estão"} fora do
               sorteio e não {foraDoSorteio === 1 ? "concorre" : "concorrem"} (
-              {daLista
+              {presentes
                 .filter((i) => i.fora_do_sorteio)
                 .map((i) => i.nome_completo)
                 .join(", ")}
