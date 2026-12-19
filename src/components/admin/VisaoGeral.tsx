@@ -1,6 +1,7 @@
 import { CalendarDays, ChevronRight, ClipboardList, Hourglass, Mail } from "lucide-react";
 import {
   cartao,
+  estaPresente,
   GRUPOS,
   NOME_GRUPO,
   SEM_SETOR,
@@ -23,10 +24,12 @@ export function VisaoGeral({
 }) {
   const enviados = principal.filter((i) => i.convite_enviado).length;
   const naFila = principal.length - enviados;
+  /** Quem fez check-in na recepção: os números do painel valem para eles. */
+  const presentes = principal.filter(estaPresente);
 
   const porEmpresa = GRUPOS.map((g) => ({
     grupo: g,
-    lista: principal.filter((i) => i.grupo === g).length,
+    lista: presentes.filter((i) => i.grupo === g).length,
     reserva: reserva.filter((i) => i.grupo === g).length,
   }));
   const maiorEmpresa = Math.max(1, ...porEmpresa.map((e) => e.lista));
@@ -34,7 +37,7 @@ export function VisaoGeral({
   const porSetor = [...setores, SEM_SETOR]
     .map((s) => ({
       setor: s,
-      quantos: principal.filter((i) =>
+      quantos: presentes.filter((i) =>
         s === SEM_SETOR ? !i.setor || !setores.includes(i.setor) : i.setor === s,
       ).length,
     }))
@@ -43,9 +46,9 @@ export function VisaoGeral({
 
   const indicadores = [
     {
-      rotulo: "Lista principal",
-      valor: principal.length,
-      detalhe: "presenças confirmadas",
+      rotulo: "Presentes",
+      valor: presentes.length,
+      detalhe: `check-in feito · de ${principal.length} inscritos`,
       icone: ClipboardList,
       destaque: true,
       aoClicar: () => onAbrirLista("principal"),
@@ -128,7 +131,7 @@ export function VisaoGeral({
         {/* Por empresa */}
         <section className={`${cartao} xl:col-span-3`}>
           <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-4">
-            <h2 className="text-sm font-semibold text-foreground">Confirmados por empresa</h2>
+            <h2 className="text-sm font-semibold text-foreground">Presentes por empresa</h2>
             <p className="text-xs text-muted-foreground">Clique para abrir a lista</p>
           </div>
           <ul className="p-2">
@@ -170,7 +173,7 @@ export function VisaoGeral({
           {/* Por setor */}
           <section className={cartao}>
             <div className="border-b border-border px-5 py-4">
-              <h2 className="text-sm font-semibold text-foreground">Lista principal por setor</h2>
+              <h2 className="text-sm font-semibold text-foreground">Presentes por setor</h2>
             </div>
             <ul className="space-y-3 p-5">
               {porSetor.map(({ setor, quantos }) => (

@@ -22,6 +22,7 @@ import {
   botao,
   db,
   ehReserva,
+  estaPresente,
   naListaPrincipal,
   NOME_GRUPO,
   vaiComparecer,
@@ -129,6 +130,24 @@ export function AdminPage() {
   useEffect(() => {
     if (sessionEmail) carregar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionEmail]);
+
+  // Os check-ins chegam pela recepção durante a festa: busca de novo a cada
+  // 30 s, sem mexer na tela, para as listas e o sorteio valerem só para quem
+  // já entrou.
+  useEffect(() => {
+    if (!sessionEmail) return;
+    const id = window.setInterval(async () => {
+      if (document.hidden) return;
+      const { data, error } = await supabase
+        .from("inscricoes")
+        .select("*")
+        .order("created_at", { ascending: true });
+      if (error || !data) return;
+      setInscricoes(data as Inscricao[]);
+      setAtualizadoEm(new Date());
+    }, 30_000);
+    return () => window.clearInterval(id);
   }, [sessionEmail]);
 
   async function handleLogin(e: React.FormEvent) {
@@ -328,7 +347,7 @@ export function AdminPage() {
       chave: "principal",
       rotulo: "Lista principal",
       icone: ClipboardList,
-      numero: principal.length,
+      numero: principal.filter(estaPresente).length,
     },
     { chave: "reserva", rotulo: "Cadastro reserva", icone: Hourglass, numero: reserva.length },
     { chave: "setores", rotulo: "Setores", icone: Layers, numero: setores.length },

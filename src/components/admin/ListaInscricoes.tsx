@@ -6,6 +6,7 @@ import {
   dataCurta,
   ehReserva,
   entrada,
+  estaPresente,
   GRUPOS,
   linkWhatsApp,
   NOME_GRUPO,
@@ -60,12 +61,21 @@ export function ListaInscricoes({
   const [busca, setBusca] = useState("");
   const [empresa, setEmpresa] = useState<"todas" | Grupo>(empresaInicial ?? "todas");
   const [setor, setSetor] = useState("todos");
+  /** A lista abre só com quem fez check-in; dá para ver ausentes ou todos. */
+  const [presenca, setPresenca] = useState<"presentes" | "ausentes" | "todos">("presentes");
+  const daPresenca = useMemo(
+    () =>
+      presenca === "todos"
+        ? pessoas
+        : pessoas.filter((i) => estaPresente(i) === (presenca === "presentes")),
+    [pessoas, presenca],
+  );
 
   const setorDe = (i: Inscricao) => (i.setor && setores.includes(i.setor) ? i.setor : SEM_SETOR);
 
   const visiveis = useMemo(() => {
     const termo = normalizar(busca);
-    return pessoas.filter((i) => {
+    return daPresenca.filter((i) => {
       if (empresa !== "todas" && i.grupo !== empresa) return false;
       if (setor !== "todos" && setorDe(i) !== setor) return false;
       if (!termo) return true;
@@ -74,7 +84,7 @@ export function ListaInscricoes({
       ).includes(termo);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pessoas, busca, empresa, setor, setores]);
+  }, [daPresenca, busca, empresa, setor, setores]);
 
   const temFiltro = busca.trim() !== "" || empresa !== "todas" || setor !== "todos";
 
@@ -97,6 +107,7 @@ export function ListaInscricoes({
         "Acompanhante",
         "Sexo",
         "Lista",
+        "Presença",
         "Convite por e-mail",
         "Data da inscrição",
       ],
@@ -111,6 +122,7 @@ export function ListaInscricoes({
         i.acompanhante ?? "",
         i.sexo === "F" ? "Feminino" : i.sexo === "M" ? "Masculino" : "",
         ehReserva(i) ? "Cadastro reserva" : "Lista principal",
+        i.checkin_em ? `Presente (${dataCurta(i.checkin_em)})` : "Ausente",
         i.convite_enviado ? "Enviado" : "Na fila",
         new Date(i.created_at).toLocaleString("pt-BR"),
       ]),
@@ -250,6 +262,16 @@ export function ListaInscricoes({
         </div>
         <div className="grid grid-cols-2 gap-3 sm:flex">
           <select
+            value={presenca}
+            onChange={(e) => setPresenca(e.target.value as typeof presenca)}
+            aria-label="Filtrar por presença"
+            className={`${entrada} sm:w-40`}
+          >
+            <option value="presentes">Só presentes</option>
+            <option value="ausentes">Só ausentes</option>
+            <option value="todos">Todos</option>
+          </select>
+          <select
             value={empresa}
             onChange={(e) => setEmpresa(e.target.value as "todas" | Grupo)}
             aria-label="Filtrar por empresa"
@@ -293,7 +315,8 @@ export function ListaInscricoes({
         {temFiltro ? (
           <>
             Mostrando <strong className="font-semibold text-foreground">{visiveis.length}</strong>{" "}
-            de {pessoas.length} ·{" "}
+            de {daPresenca.length}{" "}
+            {presenca === "presentes" ? "presentes" : presenca === "ausentes" ? "ausentes" : ""} ·{" "}
             <button
               type="button"
               onClick={limpar}
@@ -304,23 +327,35 @@ export function ListaInscricoes({
           </>
         ) : (
           <>
-            <strong className="font-semibold text-foreground">{pessoas.length}</strong>{" "}
-            {lista === "reserva"
-              ? "no cadastro reserva"
-              : pessoas.length === 1
-                ? "pessoa na lista principal"
-                : "pessoas na lista principal"}
+            <strong className="font-semibold text-foreground">{daPresenca.length}</strong>{" "}
+            {presenca === "presentes"
+              ? daPresenca.length === 1
+                ? "presente"
+                : "presentes"
+              : presenca === "ausentes"
+                ? daPresenca.length === 1
+                  ? "ausente"
+                  : "ausentes"
+                : daPresenca.length === 1
+                  ? "pessoa"
+                  : "pessoas"}{" "}
+            {lista === "reserva" ? "no cadastro reserva" : "na lista principal"}
+            {presenca !== "todos" && ` (de ${pessoas.length} inscritos)`}
           </>
         )}
       </p>
 
       {visiveis.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-card px-4 py-14 text-center text-sm text-muted-foreground">
-          {pessoas.length === 0
-            ? lista === "reserva"
-              ? "Ninguém no cadastro reserva."
-              : "Nenhuma inscrição ainda."
-            : "Nenhuma inscrição encontrada com esses filtros."}
+          {daPresenca.length === 0 && pessoas.length > 0
+            ? presenca === "presentes"
+              ? "Ninguém fez check-in ainda."
+              : "Ninguém ausente."
+            : pessoas.length === 0
+              ? lista === "reserva"
+                ? "Ninguém no cadastro reserva."
+                : "Nenhuma inscrição ainda."
+              : "Nenhuma inscrição encontrada com esses filtros."}
         </div>
       ) : (
         <>
